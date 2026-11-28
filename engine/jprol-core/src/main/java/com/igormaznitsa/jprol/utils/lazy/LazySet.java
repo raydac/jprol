@@ -28,10 +28,18 @@ public final class LazySet<V> implements Set<V> {
   private final Supplier<Set<V>> supplier;
   private Set<V> set;
 
+  /**
+   * Creates a new LazySet.
+   */
   public LazySet() {
     this(HashSet::new);
   }
 
+  /**
+   * Creates a new LazySet.
+   *
+   * @param collection elements copied into the container
+   */
   public LazySet(final Collection<V> collection) {
     this(HashSet::new);
     if (!collection.isEmpty()) {
@@ -40,6 +48,11 @@ public final class LazySet<V> implements Set<V> {
     }
   }
 
+  /**
+   * Creates a new LazySet.
+   *
+   * @param supplier factory used the first time the value is needed
+   */
   public LazySet(final Supplier<Set<V>> supplier) {
     this.supplier = supplier;
   }
@@ -162,10 +175,21 @@ public final class LazySet<V> implements Set<V> {
     }
   }
 
+  /**
+   * Whether this object is instantiated.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isInstantiated() {
     return this.set.isEmpty();
   }
 
+  /**
+   * Get the set of this object.
+   *
+   * @param forceSupply when true, creates the value when it does not exist yet
+   * @return the set of this object
+   */
   public Set<V> getSet(final boolean forceSupply) {
     if (this.set == null) {
       if (forceSupply) {

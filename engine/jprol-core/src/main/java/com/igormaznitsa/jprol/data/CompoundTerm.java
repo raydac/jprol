@@ -7,15 +7,28 @@ import java.util.Spliterator;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
+/**
+ * A term that contains child terms, such as a list or a structure.
+ */
 public abstract class CompoundTerm extends Term implements Iterable<Term> {
   CompoundTerm(final String text, final SourcePosition sourcePosition) {
     super(text, sourcePosition);
   }
 
+  /**
+   * Stream of the immediate child terms.
+   *
+   * @return the result
+   */
   public Stream<Term> streamChildren() {
     return StreamSupport.stream(this.spliteratorChildren(), false);
   }
 
+  /**
+   * Spliterator of the immediate child terms.
+   *
+   * @return the result
+   */
   public abstract Spliterator<Term> spliteratorChildren();
 
   @Override

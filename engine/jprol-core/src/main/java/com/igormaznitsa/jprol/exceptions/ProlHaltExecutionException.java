@@ -24,14 +24,29 @@ import com.igormaznitsa.jprol.data.SourcePosition;
  * @since 3.0.0
  */
 public class ProlHaltExecutionException extends ProlAbortExecutionException {
+  /**
+   * Creates a new ProlHaltExecutionException.
+   */
   public ProlHaltExecutionException() {
     super("Halted", 0L, null);
   }
 
+  /**
+   * Creates a new ProlHaltExecutionException.
+   *
+   * @param status status code passed to abort or halt
+   */
   public ProlHaltExecutionException(long status) {
     super("Halted", status, null);
   }
 
+  /**
+   * Creates a new ProlHaltExecutionException.
+   *
+   * @param cause          underlying failure
+   * @param status         status code passed to abort or halt
+   * @param sourcePosition source position stored on the created term
+   */
   public ProlHaltExecutionException(final String cause, final long status,
                                     final SourcePosition sourcePosition) {
     super(cause, status, sourcePosition);

@@ -24,10 +24,18 @@ public final class LazyExecutorService implements ExecutorService {
   private final ReentrantLock reentrantLock = new ReentrantLock();
   private ExecutorService executor;
 
+  /**
+   * Creates a new LazyExecutorService.
+   */
   public LazyExecutorService() {
     this(ForkJoinPool::commonPool);
   }
 
+  /**
+   * Creates a new LazyExecutorService.
+   *
+   * @param supplier factory used the first time the value is needed
+   */
   public LazyExecutorService(final Supplier<ExecutorService> supplier) {
     this.supplier = supplier;
   }
@@ -184,6 +192,11 @@ public final class LazyExecutorService implements ExecutorService {
     }
   }
 
+  /**
+   * Whether this object is instantiated.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isInstantiated() {
     this.reentrantLock.lock();
     try {
@@ -193,6 +206,12 @@ public final class LazyExecutorService implements ExecutorService {
     }
   }
 
+  /**
+   * Get the executor of this object.
+   *
+   * @param forceSupply when true, creates the value when it does not exist yet
+   * @return the executor of this object
+   */
   public ExecutorService getExecutor(final boolean forceSupply) {
     this.reentrantLock.lock();
     try {
@@ -231,6 +250,11 @@ public final class LazyExecutorService implements ExecutorService {
     }
   }
 
+  /**
+   * Get the supplier of this object.
+   *
+   * @return the supplier of this object
+   */
   public Supplier<ExecutorService> getSupplier() {
     return this.supplier;
   }

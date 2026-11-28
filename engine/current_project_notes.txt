@@ -3,8 +3,9 @@
 - Dialog input is enabled and disabled on the Swing event thread. Each run has a session id, so a late disable from a finished run does not lock the next one. Declining the next solution no longer logs a halt stack trace. The dialog pane flushes at most 100 queued chunks per timer tick.
 - SpotBugs `check` is clean for the reactor. Real defects are fixed in code. Live engine and Swing objects that must be shared are listed in each module's `spotbugs-exclude.xml`.
 - The right branch of `;` splices its goal into the prove chain with `takePlaceOfPreviousGoal`. That helper does not return the choice point, because construction has already published it as the current goal.
-- Project version is 4.0.1-SNAPSHOT (parent, modules, Windows file/product version 4.0.1.0). 4.0.0 is the published release. README and the Life example still depend on 4.0.0.
-- GUI title and About read the Maven project version. `build-version.properties` is filtered at build time; the jar `Implementation-Version` is the fallback. Prolog `version_data` stays the hardcoded 3.1.1 flag in `JProlContext`.
+- Project version is 4.0.1 (parent, modules, Windows file/product version 4.0.1.0). README and the Life example depend on 4.0.1. Next snapshot is not opened.
+- README is written for a first visit: what the engine is, the short history, `jprol-core` usage, and how a library adds predicates. Flag names match `JProlSystemFlag`. The eight-queens sample was run on 4.0.1 and prints 92 solutions. The GUI download link is the jprol release page.
+- GUI title, About, and the JSR 223 engine version read the Maven project version. Each module filters its own `build-version.properties`; the jar `Implementation-Version` is the fallback. Prolog `version_data` stays the hardcoded 3.1.1 flag in `JProlContext`.
 - Last Call Optimization (LCO / tail-call optimization) is implemented in `JProlChoicePoint` and `ProveStack`: deterministic last-clause rule calls in tail position replace the active `ProveStack` frame in place (`RS_TAIL_CALL` / `CP_TAIL_CALL`) and unify `clauseHead.unifyWith(goalStructTarget)` in WAM direction (fresh clause variable -> existing canonical variable) so variable chains stay 1 hop; cut-committed clauses (`N > 0, !, recurse(...)`) immediately clear their caller's `clauseIterator` and collapse the parent tail frame via `ProveStack.collapseParentWithTop`, while `propagatesCutToCaller` keeps ISO cut scope isolated per clause.
 - `VariableStateSnapshot` is initialized lazily on internal choice points (`ensureVarSnapshot()`) only when nondeterministic alternatives exist, stores flat `TermVar[]` arrays directly (without per-variable `VariableStateContainer` wrappers, allocating `Term[] sampleValues` only when root predefined variables exist), and shrinks child snapshot arrays as variables become ground.
 - `JProlChoicePoint` packs its 9 boolean flags into one `int flags` bitmask, reuses its young-gen `ProveStack` and unknown-predicate reporter without per-call lambda allocations, builds named-variable maps lazily on demand (`findVar`/`findAllGroundedVars`), skips redundant first-attempt snapshot resets, peels right-nested `,` conjunctions without extra wrapper choice points when `trace` is off, fast-paths pure deterministic built-ins inside `->/2`, `\+/1`, `not/1`, and `once/1`, and unlinks deterministic choice points from `prevCp`.
@@ -27,7 +28,7 @@
 - `LogicalTasksTest` is part of `jprol-core`. The full module run before that class was 402 tests.
 
 ## 2. Architecture & Technical Discoveries
-- `jprol-core` depends on `java-prolog-parser:2.3.0` (sibling project, Unicode code-point tokenizer). Run `mvn22 install` in the parser before building jprol after parser changes.
+- `jprol-core` depends on `java-prolog-parser:2.3.0` (sibling project, Unicode code-point tokenizer). Run `mvn27 install` in the parser before building jprol after parser changes.
 - `setEditable` rebuilds the text view tree (`BasicTextUI.modelChanged`). Call it only on the event thread.
 - Frame `0` on `ProveStack` is the anchor root choice point; frames `k >= 1` are rule-body subgoals isolated behind the nearest non-deterministic ancestor's `GoalCloner` boundary. Tail calls in `k >= 1` (`nextAndTerm == null`, `nextAndTermForNextGoal == null`, `prevCp == null`, `clauseIterator == null`, `!trace`) unify `clauseHead.unifyWith(goalStructTarget)` directly and replace `frames[k]` in place, detaching `propagatesCutToCaller` on the callee so callee `!` never cuts caller clauses.
 - `TermVar.getValue()` returns the terminal `TermVar` when walking a multi-hop unbound variable chain (`V1 -> V2` where `V2.immediateValue == null`), and returns `null` only when `this.immediateValue == null`; callers checking unifiability on dereferenced `getValue()` must treat `val == null || val.getTermType() == VAR` as unbound.
@@ -44,9 +45,12 @@
 - Small clauses (`< 12` ops and `< 4` vars without ground compound subtrees) still use direct `makeClone` (`SmallIdentityVarMap`) because C2 straight-line cloning beats bytecode dispatch at tiny AST sizes; larger or ground-compound-bearing clauses use `StructClonePlan`.
 
 ## 4. Current Work In Progress
+- JSR 223 `getEngineVersion()` reads filtered `build-version.properties` (4.0.1), not `JProlContext` 3.1.1. `version_data` is unchanged.
+- JDK 27 Javadoc (default doclint, including missing comments) is clean for `jprol-core`, `jprol-jsr223`, `jprol-lib-extra`, and `jprol-gui`. Public members that had no comment now have one. `Terms` and `PrologFormatConverter` hide their constructors.
 - Public interfaces in `com.igormaznitsa.jprol` now document purpose, call pattern, result, and thrown failures: `KnowledgeBase`, `RetractCursor`, `JProlContextListener`, `KeyValueTermStore`, `JProlContextTrigger`, `QueryInteractor`, `IoResourceProvider`, `CloseableIterator`, `ConvertibleToTerm`.
 - Trace is a boolean captured when a choice point is created. While it is off, the prove loop only reads that flag: no listener calls and no trace text. Ports are call, exit on success, redo on another attempt, and fail without a paired exit. Comma and semicolon goals are not ports. `forTrace()` appends grounded named variables; the GUI trace pane uses that text.
-- Next development is `4.0.1-SNAPSHOT`. `jprol-core` passes 630 tests (including `ChoicePointHotPathOptimizationTest` with 21 tests covering LCO, cut-scope, dynamic assert variable isolation, programmatic struct resolution, library override order on `copyInstance`, `StructClonePlan` invalidation, and multithreaded shared-KB proving).
+- `mvn27 verify` of 4.0.1 succeeded (2026-11-28): core 630 tests (2 skipped), jsr223 59, jsr223-test 5, lib-extra 11. SpotBugs reported 0 bugs. The publish profile (installers and embedded JRE) was not part of that run.
+- Release 4.0.1 is prepared (2026-11-28). `jprol-core` passes 630 tests (including `ChoicePointHotPathOptimizationTest` with 21 tests covering LCO, cut-scope, dynamic assert variable isolation, programmatic struct resolution, library override order on `copyInstance`, `StructClonePlan` invalidation, and multithreaded shared-KB proving).
 - Note on GC/JIT behavior: keep `ProveStack` and ephemeral `JProlChoicePoint`s in young generation rather than JVM-global `ThreadLocal` object pools or long-lived in-place mutated choice points, which trigger G1GC Old-to-Young card-marking/SATB barriers.
 
 ## 5. Known Issues & Limitations
@@ -58,8 +62,8 @@
 - None.
 
 ## 7. Useful References
-- `mvn22 -pl jprol-core test`
-- `mvn22 verify`
+- `mvn27 -pl jprol-core test`
+- `mvn27 verify`
 - Hot path: `JProlChoicePoint.proveNext`, `ProveStack`, `GoalCloner`, `VariableStateSnapshot`, `PredicateInvoker`, `AutoArgumentValidator`, `InMemoryClauseIterator`, `FirstArgIndex`, `SmallIdentityVarMap`
 
 ## 8. User Advice and Recommendations

@@ -22,13 +22,30 @@ import static com.igormaznitsa.jprol.data.Terms.newStruct;
 import com.igormaznitsa.jprol.data.Term;
 import com.igormaznitsa.jprol.data.TermStruct;
 
+/**
+ * Type ProlPermissionErrorException.
+ */
 public class ProlPermissionErrorException extends ProlAbstractCatchableException {
 
   private static final Term TERM_ERROR = newAtom("permission_error");
+  /**
+   * Operation that was refused.
+   */
   private final String operation;
 
+  /**
+   * Permission that was refused.
+   */
   private final String permissionType;
 
+  /**
+   * Creates a new ProlPermissionErrorException.
+   *
+   * @param operation      the operation
+   * @param permissionType the permission type
+   * @param culprit        term that caused the error
+   * @param cause          underlying failure
+   */
   public ProlPermissionErrorException(final String operation, final String permissionType,
                                       final Term culprit, final Throwable cause) {
     super(culprit, cause);
@@ -36,6 +53,15 @@ public class ProlPermissionErrorException extends ProlAbstractCatchableException
     this.permissionType = permissionType == null ? UNDEFINED.getText() : permissionType;
   }
 
+  /**
+   * Creates a new ProlPermissionErrorException.
+   *
+   * @param operation the operation
+   * @param permissionType the permission type
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   * @param cause underlying failure
+   */
   public ProlPermissionErrorException(final String operation, final String permissionType,
                                       final String message, final Term culprit,
                                       final Throwable cause) {
@@ -44,6 +70,14 @@ public class ProlPermissionErrorException extends ProlAbstractCatchableException
     this.permissionType = permissionType == null ? UNDEFINED.getText() : permissionType;
   }
 
+  /**
+   * Creates a new ProlPermissionErrorException.
+   *
+   * @param operation the operation
+   * @param permissionType the permission type
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   */
   public ProlPermissionErrorException(final String operation, final String permissionType,
                                       final String message, final Term culprit) {
     super(message, culprit);
@@ -51,6 +85,13 @@ public class ProlPermissionErrorException extends ProlAbstractCatchableException
     this.permissionType = permissionType == null ? UNDEFINED.getText() : permissionType;
   }
 
+  /**
+   * Creates a new ProlPermissionErrorException.
+   *
+   * @param operation the operation
+   * @param permissionType the permission type
+   * @param culprit term that caused the error
+   */
   public ProlPermissionErrorException(final String operation, final String permissionType,
                                       final Term culprit) {
     super(culprit);
@@ -58,10 +99,20 @@ public class ProlPermissionErrorException extends ProlAbstractCatchableException
     this.permissionType = permissionType == null ? UNDEFINED.getText() : permissionType;
   }
 
+  /**
+   * Get the operation of this object.
+   *
+   * @return the operation of this object
+   */
   public String getOperation() {
     return operation;
   }
 
+  /**
+   * Get the permission type of this object.
+   *
+   * @return the permission type of this object
+   */
   public String getPermissionType() {
     return permissionType;
   }

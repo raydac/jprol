@@ -67,6 +67,9 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/**
+ * Base for a library of built-in predicates and operators.
+ */
 public abstract class AbstractJProlLibrary {
 
   private final String libraryUid;
@@ -78,6 +81,11 @@ public abstract class AbstractJProlLibrary {
   private final Map<JProlContext, Map<String, Object>> contextNamedObjects =
       new ConcurrentHashMap<>();
 
+  /**
+   * Creates a library with a stable id used in conflict messages.
+   *
+   * @param libraryUid the library uid
+   */
   @SuppressWarnings("this-escape")
   public AbstractJProlLibrary(final String libraryUid) {
     if (libraryUid == null) {
@@ -98,6 +106,13 @@ public abstract class AbstractJProlLibrary {
             Collectors.toSet());
   }
 
+  /**
+   * Evaluates a numeric expression the way {@code is/2} does.
+   *
+   * @param choicePoint choice point proving this goal
+   * @param term        term to check or store
+   * @return the result
+   */
   protected static NumericTerm calcEvaluable(final JProlChoicePoint choicePoint, final Term term) {
     try {
       final Term thatTerm = term.tryGround();
@@ -192,6 +207,13 @@ public abstract class AbstractJProlLibrary {
     return result;
   }
 
+  /**
+   * Unifies the two terms and reports whether that succeeded.
+   *
+   * @param a left term
+   * @param b right term
+   * @return {@code true} when the call succeeds
+   */
   protected static boolean assertUnify(final Term a, final Term b) {
     if (!a.unifyWith(b)) {
       throw new ProlCriticalError(
@@ -200,6 +222,11 @@ public abstract class AbstractJProlLibrary {
     return true;
   }
 
+  /**
+   * Predicate declarations found on this library.
+   *
+   * @return the result
+   */
   public List<JProlPredicate> findAllJProlPredicates() {
     final List<JProlPredicate> allLibraryPredicates = new ArrayList<>();
 
@@ -235,10 +262,24 @@ public abstract class AbstractJProlLibrary {
     return allLibraryPredicates;
   }
 
+  /**
+   * Walks the operators defined by this library.
+   *
+   * @return the result
+   */
   public CloseableIterator<TermOperator> makeOperatorIterator() {
     return new OperatorIterator(this.systemOperators.values().iterator());
   }
 
+  /**
+   * Object this library stored on the context under the given id.
+   *
+   * @param <T> type parameter
+   * @param context engine context for the call
+   * @param objectId id under which the object is stored
+   * @param defaultSupplier the default supplier
+   * @return the result
+   */
   @SuppressWarnings("unchecked")
   protected <T> T findContextObject(final JProlContext context, final String objectId,
                                     final Function<String, T> defaultSupplier) {
@@ -247,6 +288,13 @@ public abstract class AbstractJProlLibrary {
         .computeIfAbsent(objectId, defaultSupplier);
   }
 
+  /**
+   * Stores an object for this library on the context.
+   *
+   * @param context engine context for the call
+   * @param objectId id under which the object is stored
+   * @param obj the obj
+   */
   protected void putContextObject(final JProlContext context, final String objectId,
                                   final Object obj) {
     final Map<String, Object> contextMap = this.contextNamedObjects
@@ -259,15 +307,33 @@ public abstract class AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Objects this library has stored on the context.
+   *
+   * @param context engine context for the call
+   * @return the result
+   */
   protected Map<String, Object> getContextNamedObjects(final JProlContext context) {
     return this.contextNamedObjects.computeIfAbsent(context, ctx -> new ConcurrentHashMap<>());
   }
 
+  /**
+   * Processors this library provides for one signature.
+   *
+   * @param signature predicate indicator in {@code name/arity} form
+   * @return the result
+   */
   public List<PredicateInvoker> findAllPredicateInvokersForSignature(final String signature) {
     final PredicateInvoker found = this.predicateMethodsMap.get(signature);
     return found == null ? List.of() : List.of(found);
   }
 
+  /**
+   * Clauses contributed by this library for one predicate indicator.
+   *
+   * @param predicateIndicator predicate indicator term
+   * @return the result
+   */
   public List<TermStruct> findAllForPredicateIndicator(final Term predicateIndicator) {
     return this.predicateMethodsMap.keySet()
         .stream()
@@ -282,10 +348,22 @@ public abstract class AbstractJProlLibrary {
         .collect(Collectors.toList());
   }
 
+  /**
+   * Whether this library implements the signature.
+   *
+   * @param signature predicate indicator in {@code name/arity} form
+   * @return {@code true} when the condition holds
+   */
   public boolean hasPredicateForSignature(final String signature) {
     return this.staticSignatures.contains(signature);
   }
 
+  /**
+   * Processor this library uses for the goal, or {@code null} when it has none.
+   *
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   public PredicateInvoker findPredicateProcessor(final TermStruct predicate) {
     final String signature = predicate.getSignature();
     PredicateInvoker result = this.onBeforeFindPredicateProcessor(signature);
@@ -297,19 +375,39 @@ public abstract class AbstractJProlLibrary {
     return result;
   }
 
+  /**
+   * Whether this library implements a zero-arity predicate of that name.
+   *
+   * @param predicateName the predicate name
+   * @return {@code true} when the condition holds
+   */
   public boolean hasZeroArityPredicate(final String predicateName) {
     return this.onBeforeHasZeroArityPredicate(predicateName) ||
         this.zeroArityPredicateNames.contains(predicateName);
   }
 
+  /**
+   * Hook consulted before the annotated zero-arity predicates are searched.
+   *
+   * @param predicateName the predicate name
+   * @return {@code true} when the call succeeds
+   */
   protected boolean onBeforeHasZeroArityPredicate(final String predicateName) {
     return false;
   }
 
+  /**
+   * Stable id of this library.
+   *
+   * @return the result
+   */
   public String getLibraryUid() {
     return this.libraryUid;
   }
 
+  /**
+   * Drops resources this library holds after it is removed.
+   */
   public void release() {
     this.contextNamedObjects.clear();
   }
@@ -319,6 +417,12 @@ public abstract class AbstractJProlLibrary {
     return this.libraryUid.hashCode();
   }
 
+  /**
+   * Hook consulted before the annotated processors are searched.
+   *
+   * @param signature predicate indicator in {@code name/arity} form
+   * @return the result
+   */
   protected PredicateInvoker onBeforeFindPredicateProcessor(final String signature) {
     return null;
   }
@@ -332,22 +436,51 @@ public abstract class AbstractJProlLibrary {
     return result;
   }
 
+  /**
+   * Whether this library defines an operator of that name.
+   *
+   * @param nameToBeChecked operator name
+   * @return {@code true} when the condition holds
+   */
   public boolean isSystemOperator(final String nameToBeChecked) {
     return this.systemOperators.containsKey(nameToBeChecked);
   }
 
+  /**
+   * Whether this library defines an operator whose name starts with the text.
+   *
+   * @param startSubstring prefix of an operator name
+   * @return {@code true} when the condition holds
+   */
   public boolean isSystemOperatorStartsWith(final String startSubstring) {
     return this.systemOperators.keySet().stream().anyMatch((s) -> (s.startsWith(startSubstring)));
   }
 
+  /**
+   * Operator this library defines for the name, or {@code null} when it defines none.
+   *
+   * @param operatorName operator name
+   * @return the result
+   */
   public TermOperatorContainer findSystemOperatorForName(final String operatorName) {
     return this.systemOperators.get(operatorName);
   }
 
+  /**
+   * Drops state this library stored for the context that is being disposed.
+   *
+   * @param context engine context for the call
+   */
   public final void onContextDispose(final JProlContext context) {
     this.onCallContextDispose(context, this.contextNamedObjects.remove(context));
   }
 
+  /**
+   * Called while the context is being disposed, so the library can drop per-context state.
+   *
+   * @param context engine context for the call
+   * @param contextNamedObjects the context named objects
+   */
   protected void onCallContextDispose(final JProlContext context,
                                       final Map<String, Object> contextNamedObjects) {
     if (contextNamedObjects != null) {

@@ -20,6 +20,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
+/**
+ * Built-ins that convert between a Prolog term and a JSON text.
+ */
 @SuppressWarnings({"EmptyMethod", "unused", "checkstyle:AbbreviationAsWordInName"})
 @JProlOperator(priority = 1200, type = OpAssoc.FY, name = "@")
 public class JProlJsonLibrary extends AbstractJProlLibrary {
@@ -27,6 +30,9 @@ public class JProlJsonLibrary extends AbstractJProlLibrary {
   private static final Term JSON_TERM = Terms.newAtom("json");
   private static final Term[] EMPTY_TERM_ARRAY = new Term[0];
 
+  /**
+   * Creates a new JProlJsonLibrary.
+   */
   public JProlJsonLibrary() {
     super("jprol-json-lib");
   }
@@ -365,6 +371,12 @@ public class JProlJsonLibrary extends AbstractJProlLibrary {
   }
 
 
+  /**
+   * Text with the escapes required inside a JSON string.
+   *
+   * @param text atom text, numeric text, or validation text
+   * @return the result
+   */
   public static String jsonEscape(final String text) {
     StringBuilder sb = new StringBuilder(text.length() + 16);
     for (char c : text.toCharArray()) {
@@ -401,6 +413,14 @@ public class JProlJsonLibrary extends AbstractJProlLibrary {
     return sb.toString();
   }
 
+  /**
+   * Convert a structure into JSON text as an atom. Converted structure must be in format
+   * json([]) ({@code to_json/2}).
+   *
+   * @param goal      choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "to_json/2", validate = {
       "+compound,?term"}, reference = "Convert a structure into JSON text as an atom. Converted structure must be in format json([]).")
   public static boolean predicateTO_JSON(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -417,6 +437,14 @@ public class JProlJsonLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Create term on base of a JSON string. The result structure is formatted as structure
+   * json([..]) ({@code from_json/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "from_json/2", validate = {
       "+atom,?term"}, reference = "Create term on base of a JSON string. The result structure is formatted as structure json([..]).")
   public static boolean predicateFROM_JSON(final JProlChoicePoint goal,

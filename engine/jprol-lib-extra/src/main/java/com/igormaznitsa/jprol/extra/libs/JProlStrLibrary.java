@@ -36,13 +36,26 @@ import com.igormaznitsa.jprol.libs.AbstractJProlLibrary;
 import com.igormaznitsa.jprol.logic.JProlChoicePoint;
 import java.util.IllegalFormatException;
 
+/**
+ * Built-ins that measure, trim, and convert strings.
+ */
 @SuppressWarnings({"EmptyMethod", "unused", "checkstyle:AbbreviationAsWordInName"})
 public class JProlStrLibrary extends AbstractJProlLibrary {
 
+  /**
+   * Creates a new JProlStrLibrary.
+   */
   public JProlStrLibrary() {
     super("jprol-str-lib");
   }
 
+  /**
+   * Concat two strings ({@code concat/3}).
+   *
+   * @param goal      choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "concat/3", validate = {"+atom,+atom,?atom",
       "+atom,?atom,+atom", "?atom,+atom,+atom"},
       reference = "Concat two strings.")
@@ -80,6 +93,13 @@ public class JProlStrLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Trim string ({@code str_trim/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "str_trim/2", validate = {
       "+atom,?atom"}, reference = "Trim string.")
   public static boolean predicateSTRTRIM(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -91,6 +111,13 @@ public class JProlStrLibrary extends AbstractJProlLibrary {
     return argRight.unifyWith(result);
   }
 
+  /**
+   * Extracts the first n characters from a string ({@code frontstr/4}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @SuppressWarnings("SpellCheckingInspection")
   @JProlPredicate(determined = true, signature = "frontstr/4", validate = {
       "+integer,+atom,?atom,?atom"}, reference = "Extracts the first n characters from a string.")
@@ -113,6 +140,13 @@ public class JProlStrLibrary extends AbstractJProlLibrary {
     return arg3.unifyWith(newAtom(fstr)) && arg4.unifyWith(newAtom(rstr));
   }
 
+  /**
+   * Fill template by listed terms and unify it with target atom ({@code str_format/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "str_format/3", validate = {
       "+atom,+list,?atom"}, reference = "Fill template by listed terms and unify it with target atom.")
   public static boolean predicateSTR_FORMAT(final JProlChoicePoint goal,
@@ -147,6 +181,13 @@ public class JProlStrLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Allows to make upper or lower case text version of an atom ({@code upper_lower/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "upper_lower/2", validate = {"+atom,?atom",
       "?atom,+atom"}, reference = "Allows to make upper or lower case text version of an atom.")
   public static boolean predicateUPPERLOWER(final JProlChoicePoint goal,
@@ -165,6 +206,13 @@ public class JProlStrLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Get string length ({@code str_len/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "str_len/2", validate = {
       "+atom,?integer"}, reference = "Get string length.")
   public static boolean predicateSTRLEN(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -176,6 +224,13 @@ public class JProlStrLibrary extends AbstractJProlLibrary {
     return argRight.unifyWith(result);
   }
 
+  /**
+   * Convert a text atom to an integer atom (or back) ({@code str_int/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "str_int/2", validate = {"+atom,?integer",
       "?atom,+integer"}, reference = "Convert a text atom to an integer atom (or back).")
   public static boolean predicateSTRINT(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -198,6 +253,13 @@ public class JProlStrLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Convert a text atom to a real numeric atom (or back) ({@code str_real/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "str_real/2", validate = {"+atom,?number",
       "?atom,+number"}, reference = "Convert a text atom to a real numeric atom (or back).")
   public static boolean predicateSTRREAL(final JProlChoicePoint goal, final TermStruct predicate) {

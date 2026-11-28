@@ -24,6 +24,10 @@ import com.igormaznitsa.jprol.exceptions.ProlInstantiationErrorException;
 import java.util.Map;
 import java.util.stream.Stream;
 
+/**
+ * A Prolog variable. Distinct variables are distinct instances, and an anonymous variable is
+ * named {@code _}.
+ */
 public final class TermVar extends Term {
 
   private static final String ANONYMOUS_NAME = "_";

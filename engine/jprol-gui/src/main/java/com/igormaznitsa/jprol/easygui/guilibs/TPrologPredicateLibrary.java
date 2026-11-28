@@ -54,10 +54,20 @@ public final class TPrologPredicateLibrary extends AbstractJProlLibrary {
     path = directory;
   }
 
+  /**
+   * Creates a new TPrologPredicateLibrary.
+   */
   public TPrologPredicateLibrary() {
     super("TPrologPredicateLib");
   }
 
+  /**
+   * Rename file ({@code renamefile/2}).
+   *
+   * @param goal      choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "renamefile/2", validate = {
       "+term,+term"}, reference = "Rename file")
   public static boolean predicateRenameFile(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -70,6 +80,14 @@ public final class TPrologPredicateLibrary extends AbstractJProlLibrary {
     return file.renameTo(newfile);
   }
 
+  /**
+   * Reads string from a file and transfers it to a variable, or creates a file and writes the
+   * string into the file ({@code file_str/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "file_str/2", validate = {
       "+term,?term"}, reference = "Reads string from a file and transfers it to a variable, or creates a file and writes the string into the file.")
   public boolean predicateFileStr(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -100,6 +118,13 @@ public final class TPrologPredicateLibrary extends AbstractJProlLibrary {
     return result;
   }
 
+  /**
+   * Delete file for name ({@code deletefile/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "deletefile/1", validate = {
       "+term"}, reference = "Delete file for name")
   public boolean predicateDeleteFile(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -111,6 +136,13 @@ public final class TPrologPredicateLibrary extends AbstractJProlLibrary {
     return file.delete();
   }
 
+  /**
+   * Ceck that a file exists in current directory ({@code existfile/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "existfile/1", validate = {
       "+term"}, reference = "Ceck that a file exists in current directory")
   public boolean predicateExistFile(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -122,6 +154,13 @@ public final class TPrologPredicateLibrary extends AbstractJProlLibrary {
     return file.exists();
   }
 
+  /**
+   * Open directory to select file ({@code dir/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "dir/3", validate = {
       "+term,+term,?term"}, reference = "Open directory to select file")
   public boolean predicateDir(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -157,6 +196,13 @@ public final class TPrologPredicateLibrary extends AbstractJProlLibrary {
     return result;
   }
 
+  /**
+   * Set or get current path ({@code disk/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "disk/1", validate = {
       "?term"}, reference = "Set or get current path")
   public boolean predicateDisk(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -182,6 +228,13 @@ public final class TPrologPredicateLibrary extends AbstractJProlLibrary {
     return result;
   }
 
+  /**
+   * Save current data base ({@code save/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "save/1", validate = {
       "+term"}, reference = "Save current data base")
   public boolean predicateSave(final JProlChoicePoint goal, final TermStruct predicate) {

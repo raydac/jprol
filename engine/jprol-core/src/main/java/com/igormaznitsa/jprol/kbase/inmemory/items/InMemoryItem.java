@@ -12,10 +12,25 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
+/**
+ * One stored clause, kept so a later goal can be matched against its head.
+ */
 public abstract class InMemoryItem {
+  /**
+   * Clause term as it was asserted.
+   */
   protected final TermStruct clause;
+  /**
+   * Head term of the stored clause.
+   */
   protected final Term head;
+  /**
+   * Whether the clause head is ground.
+   */
   protected final boolean headGrounded;
+  /**
+   * Whether the stored clause has a body.
+   */
   protected final boolean bodyPresented;
 
   InMemoryItem(final TermStruct clause) {
@@ -31,6 +46,12 @@ public abstract class InMemoryItem {
     this.headGrounded = this.head.isGround();
   }
 
+  /**
+   * Wraps a clause in the item kind that can match its head.
+   *
+   * @param clause the clause
+   * @return the result
+   */
   public static InMemoryItem fromClause(final TermStruct clause) {
     warmSignatures(clause);
     final Term rhs = clause.isClause() ? clause.getArgumentAt(0) : clause;
@@ -183,20 +204,46 @@ public abstract class InMemoryItem {
     return false;
   }
 
+  /**
+   * Whether the stored clause has a body.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isBodyPresented() {
     return this.bodyPresented;
   }
 
+  /**
+   * Head of the stored clause. A fact's head is the fact itself.
+   *
+   * @return the result
+   */
   public Term getHead() {
     return this.head;
   }
 
+  /**
+   * Clause as it was asserted.
+   *
+   * @return the result
+   */
   public TermStruct getClause() {
     return this.clause;
   }
 
+  /**
+   * Whether the head matches the term on the right of a clause goal.
+   *
+   * @param rightHandSide term matched against the clause head
+   * @return {@code true} when the condition holds
+   */
   public abstract boolean matches(final Term rightHandSide);
 
+  /**
+   * Writes the clause and a terminating period.
+   *
+   * @param writer destination of the printed text
+   */
   public void write(final PrintWriter writer) {
     requireNonNull(writer, "Writer must not be null")
         .write(String.format("%s.%n", this.clause.toSrcString()));
@@ -207,10 +254,20 @@ public abstract class InMemoryItem {
     return this.head.toString();
   }
 
+  /**
+   * Whether the clause is a fact with a ground head.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isFact() {
     return !this.bodyPresented && this.headGrounded;
   }
 
+  /**
+   * Whether the clause is a rule, or a fact whose head is not ground.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isRule() {
     return this.bodyPresented || !this.headGrounded;
   }

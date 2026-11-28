@@ -1,3 +1,6 @@
+/**
+ * Desktop pad and the graphics library that draws on its window.
+ */
 open module igormaznitsa.jprol.guipad {
 
   exports com.igormaznitsa.jprol.easygui.guilibs;

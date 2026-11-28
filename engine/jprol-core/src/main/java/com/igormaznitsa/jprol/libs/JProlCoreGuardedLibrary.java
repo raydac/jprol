@@ -43,10 +43,23 @@ import java.util.function.Consumer;
 @JProlOperator(priority = 1150, type = FX, name = "dynamic")
 public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
 
+  /**
+   * Creates a new JProlCoreGuardedLibrary.
+   */
   public JProlCoreGuardedLibrary() {
     super("jprol-core-guarded-lib");
   }
 
+  /**
+   * clause(Head, Body) is true if and only if * The predicate of Head is public (the standard
+   * does not specify how a predicate is declared public but dynamic predicates are public, and
+   * * There is a clause in the database which corresponds to a term H:- B which unifies with
+   * Head :- Body ({@code clause/2}).
+   *
+   * @param goal      choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(
       guarded = true,
       signature = "clause/2",
@@ -100,6 +113,12 @@ public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
     return false;
   }
 
+  /**
+   * Self-dispose current JProl context, it doesn't affect the root context ({@code abort/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(
       guarded = true,
       determined = true,
@@ -125,6 +144,12 @@ public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Dispose the root JProl context ({@code halt/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(
       guarded = true,
       determined = true,
@@ -148,6 +173,15 @@ public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Removes all clauses of a predicate with functor Functor and arity Arity from the database.
+   * Abolishing an imported predicate only removes the import link; the predicate will keep its
+   * old definition in its definition module ({@code abolish/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(
       guarded = true,
       determined = true,
@@ -159,6 +193,14 @@ public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
     return goal.getContext().abolish(predicate.getArgumentAt(0).tryGround());
   }
 
+  /**
+   * current_op(Priority, Op_specifier, TermOperator) is true if and only if TermOperator is an
+   * operator with properties given by Op_specifier and Priority ({@code current_op/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(guarded = true,
       signature = "current_op/3",
       validate = "?integer,?operator_specifier,?atom",
@@ -201,6 +243,16 @@ public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
     return false;
   }
 
+  /**
+   * Predicate allows to alter operators. op(Priority, Op_Specifier, TermOperator) is true,
+   * with the side effect that 1. if Priority is 0 then TermOperator is removed from operators
+   * 2. TermOperator is added into operators, with priority (lower binds tighter) Priority and
+   * associativity determined by Op_Specifier ({@code op/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(
       guarded = true,
       determined = true,
@@ -262,6 +314,13 @@ public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
     return true;
   }
 
+  /**
+   * Addition of a clause into the knowledge base before all other clauses ({@code asserta/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(
       guarded = true,
       determined = true,
@@ -273,6 +332,13 @@ public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
     return goal.getContext().assertA(predicate.getArgumentAt(0).tryGround());
   }
 
+  /**
+   * Addition of a clause into the knowledge base after all other clauses ({@code assertz/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(
       guarded = true,
       determined = true,
@@ -285,6 +351,14 @@ public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
     return goal.getContext().assertZ(predicate.getArgumentAt(0).tryGround());
   }
 
+  /**
+   * Retract the first clause which can be unified with argument. True if there is such clause
+   * in the knowledge base ({@code retract/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(
       guarded = true,
       signature = "retract/1",
@@ -305,6 +379,14 @@ public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
     return false;
   }
 
+  /**
+   * Retract the last clause which can be unified with argument. True if there is such clause
+   * in the knowledge base ({@code retractz/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(
       guarded = true,
       signature = "retractz/1",
@@ -315,6 +397,14 @@ public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
     return goal.getContext().retractZ(predicate.getArgumentAt(0).tryGround());
   }
 
+  /**
+   * Retract all clauses which can be unified with argument. Always succeeds ({@code
+   * retractall/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(
       guarded = true,
       determined = true,
@@ -328,6 +418,13 @@ public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
     return true;
   }
 
+  /**
+   * Provide signature of predicate allowed dynamic knowledge base operations ({@code
+   * dynamic/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(
       guarded = true,
       determined = true,
@@ -359,6 +456,13 @@ public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
     goal.getContext().addDynamicSignatures(indicators, goal.getGoalTerm().getSourcePosition());
   }
 
+  /**
+   * Get current context prolog flag value ({@code current_prolog_flag/2}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(
       guarded = true,
       signature = "current_prolog_flag/2",
@@ -408,6 +512,14 @@ public class JProlCoreGuardedLibrary extends AbstractJProlLibrary {
     return found;
   }
 
+  /**
+   * Set value of current context non-readonly flag, it will affect following calls ({@code
+   * set_prolog_flag/2}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(
       guarded = true,
       determined = true,

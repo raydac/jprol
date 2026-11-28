@@ -30,17 +30,31 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * A goal parsed once so it can be proved again with new arguments.
+ */
 public final class PreparedGoal {
 
   private static final Pattern PATTERN_VAR = Pattern.compile("\\{\\?}");
   private final Term preparedGoalTerm;
   private final List<String> paramNames;
 
+  /**
+   * Creates a new PreparedGoal.
+   *
+   * @param goal choice point proving this goal
+   */
   public PreparedGoal(final Term goal) {
     this.preparedGoalTerm = goal.makeClone();
     this.paramNames = Collections.emptyList();
   }
 
+  /**
+   * Creates a new PreparedGoal.
+   *
+   * @param goal    choice point proving this goal
+   * @param context engine context for the call
+   */
   public PreparedGoal(final String goal, final JProlContext context) {
     final List<String> orderedVarNames = new ArrayList<>();
 
@@ -69,6 +83,11 @@ public final class PreparedGoal {
     }
   }
 
+  /**
+   * Get the param names of this prepared goal.
+   *
+   * @return the param names of this prepared goal
+   */
   public List<String> getParamNames() {
     return this.paramNames;
   }
@@ -78,27 +97,66 @@ public final class PreparedGoal {
     return this.preparedGoalTerm.toString();
   }
 
+  /**
+   * Proves this goal once in {@code context} and returns the instantiated goal, or {@code
+   * null} when it fails.
+   *
+   * @param context engine context for the call
+   * @return the result
+   */
   public Term once(final JProlContext context) {
     final Term target = this.preparedGoalTerm.makeClone();
     final JProlChoicePoint goal = context.makeChoicePoint(target);
     return goal.prove();
   }
 
+  /**
+   * Choice point that proves this goal in {@code context}, with the placeholders filled from
+   * {@code parameters}.
+   *
+   * @param context engine context for the call
+   * @param parameters values substituted for the placeholders, in order
+   * @return the result
+   */
   public JProlChoicePoint makeChoicePoint(final JProlContext context, final long... parameters) {
     return this.makeChoicePoint(context,
         Arrays.stream(parameters).mapToObj(Terms::newLong).toArray(Term[]::new));
   }
 
+  /**
+   * Choice point that proves this goal in {@code context}, with the placeholders filled from
+   * {@code parameters}.
+   *
+   * @param context engine context for the call
+   * @param parameters values substituted for the placeholders, in order
+   * @return the result
+   */
   public JProlChoicePoint makeChoicePoint(final JProlContext context, final String... parameters) {
     return this.makeChoicePoint(context,
         Arrays.stream(parameters).map(Terms::newAtom).toArray(Term[]::new));
   }
 
+  /**
+   * Choice point that proves this goal in {@code context}, with the placeholders filled from
+   * {@code parameters}.
+   *
+   * @param context engine context for the call
+   * @param parameters values substituted for the placeholders, in order
+   * @return the result
+   */
   public JProlChoicePoint makeChoicePoint(final JProlContext context, final double... parameters) {
     return this.makeChoicePoint(context,
         Arrays.stream(parameters).mapToObj(Terms::newDouble).toArray(Term[]::new));
   }
 
+  /**
+   * Choice point that proves this goal in {@code context}, with the placeholders filled from
+   * {@code parameters}.
+   *
+   * @param context engine context for the call
+   * @param parameters values substituted for the placeholders, in order
+   * @return the result
+   */
   public JProlChoicePoint makeChoicePoint(final JProlContext context, final Term... parameters) {
     if (this.paramNames.size() != parameters.length) {
       throw new IllegalArgumentException(
@@ -121,6 +179,14 @@ public final class PreparedGoal {
     return context.makeChoicePoint(clonedGoal);
   }
 
+  /**
+   * Choice point that proves this goal in {@code context}, with the placeholders filled from
+   * {@code parameters}.
+   *
+   * @param context engine context for the call
+   * @param vars the vars
+   * @return the result
+   */
   public JProlChoicePoint makeChoicePoint(final JProlContext context,
                                           final Map<String, Term> vars) {
     final Term clonedGoal = this.preparedGoalTerm.makeClone();
@@ -134,6 +200,11 @@ public final class PreparedGoal {
     return context.makeChoicePoint(clonedGoal);
   }
 
+  /**
+   * Get the prepared goal term of this prepared goal.
+   *
+   * @return the prepared goal term of this prepared goal
+   */
   public Term getPreparedGoalTerm() {
     return this.preparedGoalTerm;
   }

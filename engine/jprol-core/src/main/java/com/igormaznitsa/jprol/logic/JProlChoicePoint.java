@@ -52,6 +52,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 
+/**
+ * One goal on the prove stack, together with the bindings and alternatives of that attempt.
+ */
 public final class JProlChoicePoint implements Comparator<Term> {
 
   private static final BiConsumer<String, Term> NULL_UNDEFINED_PREDICATE_CONSUMER =
@@ -453,14 +456,29 @@ public final class JProlChoicePoint implements Comparator<Term> {
     this.prevCp = null;
   }
 
+  /**
+   * Whether this choice point is trace.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isTrace() {
     return (this.flags & FLAG_TRACE) != 0;
   }
 
+  /**
+   * Whether this choice point is verify.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isVerify() {
     return (this.flags & FLAG_VERIFY) != 0;
   }
 
+  /**
+   * Named variables in the current goal that already have a ground value.
+   *
+   * @return the result
+   */
   public Map<String, Term> findAllGroundedVars() {
     if (this != this.rootChoicePoint) {
       return this.rootChoicePoint.findAllGroundedVars();
@@ -474,6 +492,11 @@ public final class JProlChoicePoint implements Comparator<Term> {
         .collect(toMap(Map.Entry::getKey, entry -> entry.getValue().makeClone()));
   }
 
+  /**
+   * Text of the current goal with grounded named variables filled in.
+   *
+   * @return the result
+   */
   public String forTrace() {
     final String goalText = this.goalTerm.forWrite();
     final Map<String, Term> grounded = this.findAllGroundedVars();
@@ -493,12 +516,24 @@ public final class JProlChoicePoint implements Comparator<Term> {
         + ')';
   }
 
+  /**
+   * Named variable in the current goal, or empty when the goal has none of that name.
+   *
+   * @param name name to resolve
+   * @return the value when present, otherwise empty
+   */
   public Optional<TermVar> findVar(final String name) {
     requireNonNull(name);
     final Map<String, TermVar> namedVars = this.resolveVariablesMap();
     return namedVars.isEmpty() ? Optional.empty() : Optional.ofNullable(namedVars.get(name));
   }
 
+  /**
+   * Replaces the goal at the end of the current conjunction.
+   *
+   * @param goal choice point proving this goal
+   * @return the result
+   */
   public JProlChoicePoint replaceLastGoalAtChain(final Term goal) {
     final JProlChoicePoint newGoal = this.createChildChoicePoint(goal);
     this.takePlaceOfPreviousGoal(newGoal);
@@ -547,10 +582,20 @@ public final class JProlChoicePoint implements Comparator<Term> {
     this.internalAuxiliaryObject = obj;
   }
 
+  /**
+   * Goal being proved.
+   *
+   * @return the result
+   */
   public Term getGoalTerm() {
     return this.goalTerm;
   }
 
+  /**
+   * Context that is proving this goal.
+   *
+   * @return the result
+   */
   public JProlContext getContext() {
     return this.context;
   }
@@ -567,6 +612,11 @@ public final class JProlChoicePoint implements Comparator<Term> {
     return this.proveWithPooledStack(true);
   }
 
+  /**
+   * Proves this goal and treats an unknown predicate as failure instead of an error.
+   *
+   * @return the result
+   */
   public Term proveIgnoringUnknownPredicates() {
     return this.proveWithPooledStack(false);
   }
@@ -922,26 +972,43 @@ public final class JProlChoicePoint implements Comparator<Term> {
     this.flags &= ~FLAG_HAS_ALTERNATIVES;
   }
 
+  /**
+   * Drops alternatives of this goal only, the way {@code !!/0} does.
+   */
   public void localCut() {
     this.clearAlternativesAndPrev();
   }
 
+  /**
+   * Drops alternatives between this goal and its parent, the way {@code !/0} does.
+   */
   public void fullCut() {
     this.clearAlternativesAndPrev();
     this.rootChoicePoint.flags |= FLAG_CUT_ACTIVATED;
     this.rootChoicePoint.clauseIterator = null;
   }
 
+  /**
+   * Forgets the choice point that was current before this one.
+   */
   public void resetPreviousChoicePoint() {
     this.prevCp = null;
   }
 
+  /**
+   * Drops bindings made by this attempt so a later alternative starts clean.
+   */
   public void discardBindings() {
     if (this.varSnapshot != null) {
       this.varSnapshot.resetToState();
     }
   }
 
+  /**
+   * Keeps alternatives outside an if-then so a cut inside the condition does not drop them.
+   *
+   * @param thenGoal goal of the then-branch whose surrounding alternatives must be kept
+   */
   public void retainChoicesOutsideIfThen(final JProlChoicePoint thenGoal) {
     final JProlChoicePoint disjunction = thenGoal.prevCp;
     if (disjunction != null && disjunction.internalAuxiliaryObject == this) {
@@ -1097,6 +1164,11 @@ public final class JProlChoicePoint implements Comparator<Term> {
     return processor;
   }
 
+  /**
+   * Whether this choice point is completed.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isCompleted() {
     return this.rootChoicePoint.parentCp == null || !this.hasAlternativesFlag();
   }

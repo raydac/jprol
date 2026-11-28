@@ -32,10 +32,18 @@ public final class LazyList<V> implements List<V> {
   private final Supplier<List<V>> supplier;
   private List<V> list;
 
+  /**
+   * Creates a new LazyList.
+   */
   public LazyList() {
     this(ArrayList::new);
   }
 
+  /**
+   * Creates a new LazyList.
+   *
+   * @param collection elements copied into the container
+   */
   public LazyList(final Collection<V> collection) {
     this(ArrayList::new);
     if (!collection.isEmpty()) {
@@ -44,6 +52,11 @@ public final class LazyList<V> implements List<V> {
     }
   }
 
+  /**
+   * Creates a new LazyList.
+   *
+   * @param supplier factory used the first time the value is needed
+   */
   public LazyList(final Supplier<List<V>> supplier) {
     this.supplier = supplier;
   }
@@ -269,10 +282,21 @@ public final class LazyList<V> implements List<V> {
     }
   }
 
+  /**
+   * Whether this object is instantiated.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isInstantiated() {
     return this.list.isEmpty();
   }
 
+  /**
+   * Get the list of this object.
+   *
+   * @param forceSupply when true, creates the value when it does not exist yet
+   * @return the list of this object
+   */
   public List<V> getList(final boolean forceSupply) {
     if (this.list == null) {
       if (forceSupply) {

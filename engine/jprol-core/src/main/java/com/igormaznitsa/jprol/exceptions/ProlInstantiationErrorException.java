@@ -21,23 +21,50 @@ import static com.igormaznitsa.jprol.data.Terms.newAtom;
 import com.igormaznitsa.jprol.data.Term;
 import com.igormaznitsa.jprol.data.TermStruct;
 
+/**
+ * ISO {@code instantiation_error}: a term is still a variable where a value is required.
+ */
 public class ProlInstantiationErrorException extends ProlAbstractCatchableException {
 
   private static final Term TERM_ERROR = newAtom("instantiation_error");
 
+  /**
+   * Creates a new ProlInstantiationErrorException.
+   *
+   * @param culprit term that caused the error
+   * @param cause   underlying failure
+   */
   public ProlInstantiationErrorException(final Term culprit, final Throwable cause) {
     super(culprit, cause);
   }
 
+  /**
+   * Creates a new ProlInstantiationErrorException.
+   *
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   * @param cause underlying failure
+   */
   public ProlInstantiationErrorException(final String message, final Term culprit,
                                          final Throwable cause) {
     super(message, culprit, cause, null);
   }
 
+  /**
+   * Creates a new ProlInstantiationErrorException.
+   *
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   */
   public ProlInstantiationErrorException(final String message, final Term culprit) {
     super(message, culprit);
   }
 
+  /**
+   * Creates a new ProlInstantiationErrorException.
+   *
+   * @param culprit term that caused the error
+   */
   public ProlInstantiationErrorException(final Term culprit) {
     super(culprit);
   }

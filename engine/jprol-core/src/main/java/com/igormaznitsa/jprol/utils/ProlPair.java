@@ -13,19 +13,44 @@ public final class ProlPair<L, R> {
   private final L left;
   private final R right;
 
+  /**
+   * Creates a new ProlPair.
+   *
+   * @param left  first value
+   * @param right second value
+   */
   public ProlPair(L left, R right) {
     this.left = left;
     this.right = right;
   }
 
+  /**
+   * Pair of the two values.
+   *
+   * @param <L> type parameter
+   * @param <R> type parameter
+   * @param left first value
+   * @param right second value
+   * @return the result
+   */
   public static <L, R> ProlPair<L, R> makeOf(L left, R right) {
     return new ProlPair<>(left, right);
   }
 
+  /**
+   * Second value.
+   *
+   * @return the result
+   */
   public R getRight() {
     return this.right;
   }
 
+  /**
+   * First value.
+   *
+   * @return the result
+   */
   public L getLeft() {
     return this.left;
   }

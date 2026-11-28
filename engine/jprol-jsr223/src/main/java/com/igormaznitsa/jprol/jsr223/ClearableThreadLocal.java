@@ -28,6 +28,8 @@ public class ClearableThreadLocal<T> implements CanGC {
   private final Consumer<T> removeAction;
 
   /**
+   * Creates a per-thread store that builds a value on first use and can dispose it later.
+   *
    * @param supplier     factory for new values when {@link #get()} is first called on a thread
    * @param removeAction applied when a value is {@linkplain #remove() removed}, {@linkplain #removeAll() cleared}, or
    *                     collected during {@link #gc()}; may be {@code null}
@@ -75,6 +77,7 @@ public class ClearableThreadLocal<T> implements CanGC {
   /**
    * Associates {@code value} with the current thread, replacing any previous value.
    *
+   * @param value value bound to the current thread
    * @return the previous value or {@code null}
    */
   public T set(final T value) {
@@ -103,6 +106,8 @@ public class ClearableThreadLocal<T> implements CanGC {
 
   /**
    * Returns the current thread's value, creating it with {@code supplier} if absent.
+   *
+   * @return the current thread's value
    */
   public T get() {
     final Map.Entry<WeakReference<Thread>, T> result =
@@ -141,6 +146,8 @@ public class ClearableThreadLocal<T> implements CanGC {
   }
 
   /**
+   * Number of threads that currently hold a value.
+   *
    * @return number of threads currently holding a value
    */
   public int size() {

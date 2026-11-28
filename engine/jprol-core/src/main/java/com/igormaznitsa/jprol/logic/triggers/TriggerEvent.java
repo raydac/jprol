@@ -21,6 +21,9 @@ import static java.util.Objects.requireNonNull;
 import com.igormaznitsa.jprol.data.Term;
 import com.igormaznitsa.jprol.logic.JProlContext;
 
+/**
+ * Type TriggerEvent.
+ */
 public final class TriggerEvent {
 
   private final JProlContext context;
@@ -28,6 +31,14 @@ public final class TriggerEvent {
   private final String signature;
   private final JProlTriggerType eventType;
 
+  /**
+   * Creates a new TriggerEvent.
+   *
+   * @param context   engine context for the call
+   * @param term      term to check or store
+   * @param signature predicate indicator in {@code name/arity} form
+   * @param eventType the event type
+   */
   public TriggerEvent(
       final JProlContext context,
       final Term term,
@@ -40,18 +51,38 @@ public final class TriggerEvent {
     this.eventType = requireNonNull(eventType);
   }
 
+  /**
+   * Get the term of this object.
+   *
+   * @return the term of this object
+   */
   public Term getTerm() {
     return this.term;
   }
 
+  /**
+   * Get the context of this object.
+   *
+   * @return the context of this object
+   */
   public JProlContext getContext() {
     return this.context;
   }
 
+  /**
+   * Get the signature of this object.
+   *
+   * @return the signature of this object
+   */
   public String getSignature() {
     return this.signature;
   }
 
+  /**
+   * Get the event type of this object.
+   *
+   * @return the event type of this object
+   */
   public JProlTriggerType getEventType() {
     return this.eventType;
   }

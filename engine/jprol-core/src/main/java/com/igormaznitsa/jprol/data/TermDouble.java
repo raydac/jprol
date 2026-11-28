@@ -19,6 +19,9 @@ package com.igormaznitsa.jprol.data;
 import static com.igormaznitsa.jprol.data.Terms.newDouble;
 import static com.igormaznitsa.jprol.data.Terms.newLong;
 
+/**
+ * A floating-point Prolog number.
+ */
 public final class TermDouble extends NumericTerm {
 
   private final double value;

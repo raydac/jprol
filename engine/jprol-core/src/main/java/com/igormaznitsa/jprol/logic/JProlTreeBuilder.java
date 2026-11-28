@@ -9,11 +9,21 @@ import com.igormaznitsa.prologparser.terms.PrologTerm;
 import java.io.IOException;
 import java.io.Reader;
 
+/**
+ * Reads Prolog text and builds a term for each clause or directive.
+ */
 public class JProlTreeBuilder implements AutoCloseable {
 
   private final JProlContext context;
   private final PrologParser parser;
 
+  /**
+   * Creates a new JProlTreeBuilder.
+   *
+   * @param context     engine context for the call
+   * @param reader      Prolog source
+   * @param closeReader the close reader
+   */
   public JProlTreeBuilder(
       final JProlContext context,
       final Reader reader,
@@ -28,6 +38,11 @@ public class JProlTreeBuilder implements AutoCloseable {
     };
   }
 
+  /**
+   * Next clause or directive, or {@code null} at the end of the input.
+   *
+   * @return the result
+   */
   public Term readPhraseAndMakeTree() {
     if (this.parser.hasNext()) {
       final PrologTerm result = this.parser.next();

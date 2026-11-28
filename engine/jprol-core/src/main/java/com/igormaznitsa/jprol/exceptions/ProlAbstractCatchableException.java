@@ -25,25 +25,59 @@ import com.igormaznitsa.jprol.data.TermStruct;
 import com.igormaznitsa.jprol.utils.lazy.LazyMap;
 import java.util.IdentityHashMap;
 
+/**
+ * Prolog error that {@code catch/3} can see as an {@code error/2} ball.
+ */
 public abstract class ProlAbstractCatchableException extends ProlException {
 
   static final Term UNDEFINED = newAtom("<undefined>");
   private static final String ERROR_FUNCTOR = "error";
+  /**
+   * Term that caused this error.
+   */
   private final Term culprit;
+  /**
+   * Source position of the term that caused this error.
+   */
   private final SourcePosition sourcePosition;
 
+  /**
+   * Creates a new ProlAbstractCatchableException.
+   *
+   * @param culprit term that caused the error
+   */
   public ProlAbstractCatchableException(final Term culprit) {
     this(culprit, culprit.getSourcePosition());
   }
 
+  /**
+   * Creates a new ProlAbstractCatchableException.
+   *
+   * @param culprit        term that caused the error
+   * @param sourcePosition source position stored on the created term
+   */
   public ProlAbstractCatchableException(final Term culprit, final SourcePosition sourcePosition) {
     this(null, culprit, null, sourcePosition);
   }
 
+  /**
+   * Creates a new ProlAbstractCatchableException.
+   *
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   */
   public ProlAbstractCatchableException(final String message, final Term culprit) {
     this(message, culprit, null, null);
   }
 
+  /**
+   * Creates a new ProlAbstractCatchableException.
+   *
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   * @param cause underlying failure
+   * @param sourcePosition source position stored on the created term
+   */
   public ProlAbstractCatchableException(
       final String message,
       final Term culprit,
@@ -61,28 +95,66 @@ public abstract class ProlAbstractCatchableException extends ProlException {
     }
   }
 
+  /**
+   * Creates a new ProlAbstractCatchableException.
+   *
+   * @param culprit term that caused the error
+   * @param cause underlying failure
+   */
   public ProlAbstractCatchableException(final Term culprit, final Throwable cause) {
     this(null, culprit, cause, null);
   }
 
+  /**
+   * Get the source position of this object.
+   *
+   * @return the source position of this object
+   */
   public SourcePosition getSourcePosition() {
     return this.sourcePosition;
   }
 
+  /**
+   * Get the error term of this object.
+   *
+   * @return the error term of this object
+   */
   public abstract Term getErrorTerm();
 
+  /**
+   * Get the culprit of this object.
+   *
+   * @return the culprit of this object
+   */
   public Term getCulprit() {
     return this.culprit.makeClone();
   }
 
+  /**
+   * Builds the {@code error/2} ball from the formal error and the context term.
+   *
+   * @param formal formal part of the error ball
+   * @param context engine context for the call
+   * @return the result
+   */
   protected TermStruct makeErrorStruct(final Term formal, final Term context) {
     return newStruct(ERROR_FUNCTOR, new Term[] {formal, context}, SourcePosition.UNKNOWN);
   }
 
+  /**
+   * Term carried as the ball of this error.
+   *
+   * @return the result
+   */
   public Term getBall() {
     return this.getAsStruct();
   }
 
+  /**
+   * This error as the Prolog ball {@code catch/3} receives.
+   *
+   * @return the result
+   */
   public abstract TermStruct getAsStruct();
 
   @Override

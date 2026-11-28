@@ -58,19 +58,46 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+/**
+ * In-memory store of dynamic clauses and user operators.
+ */
 public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
 
   private static final Term CLAUSE_FUNCTOR = Terms.newAtom(":-");
 
+  /**
+   * Identity of this base.
+   */
   protected final String knowledgeBaseId;
+  /**
+   * User-defined operators keyed by name.
+   */
   protected final Map<String, TermOperatorContainer> operatorTable;
+  /**
+   * Clauses keyed by predicate indicator.
+   */
   protected final Map<String, List<InMemoryItem>> predicateTable;
+  /**
+   * Read-only view of the clauses keyed by predicate indicator.
+   */
   protected final Map<String, List<InMemoryItem>> unmodifablePredicateTable;
+  /**
+   * Factory for the list that stores one predicate's clauses.
+   */
   protected final Supplier<List<InMemoryItem>> itemListSupplier;
   private final Map<String, CachedClauseSet> clauseCache;
   private final Map<String, AtomicInteger> clauseEpochs;
   private final AtomicInteger kbMutationStamp = new AtomicInteger();
 
+  /**
+   * Creates a new AbstractInMemoryKnowledgeBase.
+   *
+   * @param baseId                 identity of the knowledge base
+   * @param base                   base to copy, or {@code null} for an empty base
+   * @param operatorTableSupplier  the operator table supplier
+   * @param predicateTableSupplier the predicate table supplier
+   * @param itemListSupplier       the item list supplier
+   */
   public AbstractInMemoryKnowledgeBase(
       final String baseId,
       final AbstractInMemoryKnowledgeBase base,
@@ -111,6 +138,11 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
     this.kbMutationStamp.incrementAndGet();
   }
 
+  /**
+   * Writes every stored clause as Prolog source.
+   *
+   * @param writer destination of the printed text
+   */
   public void printStateAsSource(final PrintWriter writer) {
     this.predicateTable.entrySet().stream()
         .flatMap(e -> {
@@ -120,6 +152,11 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
         .forEach(i -> writer.println(String.format("%s.", i.getClause().toSrcString())));
   }
 
+  /**
+   * Stored clauses keyed by predicate indicator. The map cannot be modified.
+   *
+   * @return the result
+   */
   public Map<String, List<InMemoryItem>> getStorage() {
     return this.unmodifablePredicateTable;
   }

@@ -1,187 +1,211 @@
-![JPROL logo](art/github_logo.png)   
-[![License Apache 12](https://img.shields.io/badge/license-Apache%20License%202.0-green.svg)](http://www.apache.org/licenses/LICENSE-2.0)
-[![Maven central](https://img.shields.io/badge/Maven%20central-4.0.0-green.svg)](http://search.maven.org/#artifactdetails|com.igormaznitsa|jprol-core|4.0.0|jar)
+![JPROL logo](art/github_logo.png)
+[![License Apache 2.0](https://img.shields.io/badge/license-Apache%20License%202.0-green.svg)](http://www.apache.org/licenses/LICENSE-2.0)
+[![Maven central](https://img.shields.io/badge/Maven%20central-4.0.1-green.svg)](http://search.maven.org/#artifactdetails|com.igormaznitsa|jprol-core|4.0.1|jar)
 [![Java 11+](https://img.shields.io/badge/java-11%2b-green.svg)](https://bell-sw.com/pages/downloads/#jdk-25-lts)
 
 [![Arthur's acres sanctuary donation](art/arthur_sanctuary_banner.png)](https://www.arthursacresanimalsanctuary.org/donate)
 
 > [!CAUTION]
-> It is a Prolog interpreter rather than a compiler or a WAM-based engine. It was originally developed as an exercise in exploring and learning Prolog, so it is not particularly fast or highly optimized. However, it gets the job done, and I use it in some production-level products.
+> JProl is an embeddable Prolog **interpreter**. It is not a compiler and it is not a WAM. It started as a way to learn Prolog, and it is still the engine I embed in production programs.
 
-# Introduction
-I used to buy and collect books about computer technologies since my childhood and in 1990 I bought a book titled as "Prolog programming for Artificial Intelligence" by Ivan Bratko but didn't have enough time to read it for about 20 years. In 2009 I found some free time to read the book and was amazed by the power of the computer language. To learn it better I wrote small Java based Prolog embeddable engine and called it JProl.   
+# What it is
 
-In 2014 [Yuki Katsura](http://iprolog.appstor.io/) made iPad version.
+JProl runs Edinburgh-style Prolog inside a Java program. You consult clauses, prove a goal, and read the variables. A Java method can also be a Prolog predicate, so the program can call back into your code.
 
-Initially the engine was a mono-block with embedded GUI part, but later it reworked and split solid-module into two modules: the engine and the GUI editor.
+It needs JDK 11 or newer and stays compatible with Android API 32. The current release is **4.0.1**.
 
-![GUIEditor](https://github.com/raydac/jprol/blob/master/jprolguieditor.png)   
+# History
 
-# Changelog
+I collected computer books from childhood. In 1990 I bought Ivan Bratko's *Prolog Programming for Artificial Intelligence* and did not read it for about twenty years. In 2009 I finally did, and I wrote this engine to learn the language properly.
 
-__4.0.0 (2026-11-14)__
- - tail-call optimization for tail-recursive rules without growing the prove stack
- - faster clause lookup, proving, and variable creation
- - variables are identified by the instance; anonymous variables are named "_"
- - `lock/1` counts each acquisition by the same thread and blocks while another thread owns it
- - `unlock/1` reports a missing locker and a locker owned by another thread
- - disposing the root context wakes threads blocked in `lock/1`
- - an interrupted `lock/1` fails instead of succeeding
- - faster graphics drawing; `graphics/2` uses the real height and resizes when either side changes
- - Life example redraws every generation without mouse movement and edits the cell under the cursor
- - updated dependencies
+In 2014 [Yuki Katsura](http://iprolog.appstor.io/) made an iPad version. The original Java project was one block with a GUI editor inside it. Later it was split into the engine and the editor. The Prolog tokenizer was extracted again into [java-prolog-parser](https://github.com/raydac/java-prolog-parser), because a parser is useful on its own. `jprol-core` still depends on it, so you do not add that dependency yourself.
 
-__3.1.1 (2026-05-15)__
+![GUI editor](https://github.com/raydac/jprol/blob/master/jprolguieditor.png)
 
- - updated depenencies
- - internal refactoring and bugfix
- - embedded JDK updated to 26.0.1+10
+# Add it to a project
 
-
-[changelog](changelog.txt)
-
-# The engine
-
-The engine is published in [the maven central](https://search.maven.org/artifact/com.igormaznitsa/jprol-core/4.0.0/jar) and can be used in maven projects as a dependency. It supports JDK 11+ and also I keep it compatible with Android API.   
+| Module | Use it when |
+| --- | --- |
+| `jprol-core` | You want the engine |
+| `jprol-jsr223` | You want `javax.script` (`ScriptEngineManager`) |
+| `jprol-lib-extra` | You want the JSON, HTTP, regex, and string libraries |
+| `jprol-gui` | You want the desktop editor. Download a build from the [release page](https://github.com/raydac/jprol/releases/latest) |
 
 ```xml
 <dependency>
     <groupId>com.igormaznitsa</groupId>
     <artifactId>jprol-core</artifactId>
-    <version>4.0.0</version>
+    <version>4.0.1</version>
 </dependency>
-```   
+```
 
-It uses another project [java-prolog-parser](https://github.com/raydac/java-prolog-parser) which initially was a part of the JPprol engine but then it was extracted into autonomous module because sometime it is useful to have only prolog parser for data files. 
+A context always loads the bootstrap library (`true/0`, `fail/0`, flags, and the cut). Everything else is a library you pass in. `JProlCoreLibrary` is the one most programs want. These stay separate, and you add one only when the program uses it:
 
-## Java method can play a predicate
+- `JProlCoreGuardedLibrary` for predicates that must be allowed by a guard
+- `JProlIoLibrary` for `write/1`, `read/1`, `format/2`, and `time/1`
+- `JProlThreadLibrary` for `fork/1`, `async/1`, `lock/1`, and `waitasync/0`
 
-The engine communicates with Java methods marked by special annotationas and having special signature.
+# Call Prolog from Java
 
-For instance, below I show how implemented the `<</2` predicate of the core JProl library. As you can see, the method is just marked by `@JProlPredicate` annotation. It is imp[ossible just mark any method but only methods with special signature and arguments `JProlChoicePoint` and `TermStruct` because they provided during a call.
+Create a context, consult the clauses, then prove a goal until `prove()` returns `null`. This is the eight-queens puzzle. Against 4.0.1 it prints all 92 solutions.
 
-```Java
-@JProlPredicate(evaluable = true, signature = "<</2", validate = {
-    "+evaluable,+evaluable"}, reference = "Bitwise left shift")
-public static Term predicateSHIFTL2(final JProlChoicePoint goal, final TermStruct predicate) {
-  final NumericTerm left = calcEvaluable(goal, predicate.getArgumentAt(0).tryGround());
-  final NumericTerm right = calcEvaluable(goal, predicate.getArgumentAt(1).tryGround());
+```java
+import com.igormaznitsa.jprol.data.Term;
+import com.igormaznitsa.jprol.libs.JProlCoreLibrary;
+import com.igormaznitsa.jprol.logic.JProlChoicePoint;
+import com.igormaznitsa.jprol.logic.JProlContext;
 
-  final long value = left.toNumber().longValue();
-  final long shift = right.toNumber().longValue();
+try (JProlContext context = new JProlContext("queens", new JProlCoreLibrary())) {
+    context.consult(
+        "solution([]).\n"
+        + "solution([X/Y|Others]) :- solution(Others), inlist(Y,[1,2,3,4,5,6,7,8]), notattack(X/Y,Others).\n"
+        + "notattack(_,[]).\n"
+        + "notattack(X/Y,[X1/Y1|Others]) :- Y=\\=Y1, Y1-Y=\\=X1-X, Y1-Y=\\=X-X1, notattack(X/Y,Others).\n"
+        + "inlist(Item,[Item|_]).\n"
+        + "inlist(Item,[_|Rest]) :- inlist(Item,Rest).\n");
 
-  return Terms.newLong(value << shift);
+    JProlChoicePoint goal = context.makeChoicePoint(
+        "solution([1/Y1,2/Y2,3/Y3,4/Y4,5/Y5,6/Y6,7/Y7,8/Y8]), Res=[Y1,Y2,Y3,Y4,Y5,Y6,Y7,Y8].");
+
+    while (goal.prove() != null) {
+        Term solution = goal.findVar("Res").orElseThrow().getValue();
+        System.out.println(solution.toSrcString());
+    }
 }
 ```
 
-## Call the Engine from Java
+`consult` accepts a `String` or a `Reader`. `makeChoicePoint` accepts the goal text without `?-`. `findVar` returns the named variable from that solution. Close the context when you are done. `JProlContext` is `AutoCloseable`.
 
-Sample below shows how it is easy to inject a prolog based Eight Queens puzzle resolver into Java and get all solutions.
+A context is not confined to the thread that created it. `async/1` and `fork/1` prove on a copy made before the task starts.
 
-```Java
-JProlContext context = new JProlContext(
-    "test-context",
-    new JProlCoreLibrary()
-);
-context.consult(
-    "solution([]). "
-    + "solution([X/Y|Others]):-solution(Others),inlist(Y,[1,2,3,4,5,6,7,8]),notattack(X/Y,Others)."
-    + "notattack(_,[]). notattack(X/Y,[X1/Y1 | Others]) :- Y=\\=Y1, Y1-Y=\\=X1-X, Y1-Y=\\=X-X1, notattack(X/Y,Others)."
-    + "inlist(Item,[Item|Rest])."
-    + "inlist(Item,[First|Rest]):-inlist(Item,Rest). template([1/Y1,2/Y2,3/Y3,4/Y4,5/Y5,6/Y6,7/Y7,8/Y8]).");
+# Add your own predicates
 
-JProlChoicePoint goal = context.makeChoicePoint(
-    "solution([1/Y1,2/Y2,3/Y3,4/Y4,5/Y5,6/Y6,7/Y7,8/Y8]), Res=[Y1,Y2,Y3,Y4,Y5,Y6,Y7,Y8].");
+Subclass `AbstractJProlLibrary`. A public method becomes a predicate when it carries `@JProlPredicate` and takes `(JProlChoicePoint, TermStruct)`.
 
-Term result;
-while((result = goal.prove()) != null) {
-    TermList solution  = (TermList) goal.findVar("Res").get().getValue();
-    System.out.println(solution.toSrcString());
+- Return `boolean` to succeed or fail. Unify output arguments yourself.
+- Return `void` to succeed after the call.
+- Return `Term` and set `evaluable = true` when the predicate is used by `is/2`. The core library implements `<</2` that way.
+- `determined = true` means the predicate has no further answers.
+- `validate` is checked only while the `verify` flag is true, which is the default. A mode is `+` (instantiated), `-` (output), `?` (either), `++` (ground), `:` (a goal), or `@` (not instantiated further). A type is `atom`, `number`, `integer`, `list`, `callable`, `evaluable`, and the other names in `ValidateType`.
+
+```java
+import com.igormaznitsa.jprol.annotations.JProlPredicate;
+import com.igormaznitsa.jprol.data.Term;
+import com.igormaznitsa.jprol.data.TermStruct;
+import com.igormaznitsa.jprol.data.Terms;
+import com.igormaznitsa.jprol.libs.AbstractJProlLibrary;
+import com.igormaznitsa.jprol.logic.JProlChoicePoint;
+
+public final class GreetingLibrary extends AbstractJProlLibrary {
+
+    public GreetingLibrary() {
+        super("greeting-lib");
+    }
+
+    @JProlPredicate(signature = "greet/2", validate = "+atom,-atom", determined = true,
+        reference = "Bind a greeting atom for a name")
+    public boolean greet(final JProlChoicePoint goal, final TermStruct predicate) {
+        Term name = predicate.getArgumentAt(0).tryGround();
+        Term greeting = predicate.getArgumentAt(1).tryGround();
+        return greeting.unifyWith(Terms.newAtom("hello_" + name.getText()));
+    }
 }
 ```
 
-### Flags
+Pass the library next to the core library:
 
-The bootstrap library of the engine has two predicates `set_prolog_flag/2` and `current_prolog_flag/2`. They can be used to tune work of the engine or get extra info. Not all of them still supported.
-
-- Flags:
-    - __address_bit__ (read only) address size of the hosting machine. Typically 32 or 64.
-    - __os.name__ (read only) the host OS name
-    - __os.arch__ (read only) the host OS architecture
-    - __bounded__ (read only) if true, integer representation is bound by min_integer and max_integer
-    - __debug__ switch debugging mode true/false
-    - __dialect__ (read only) contains `jprol`
-    - __encoding__ default encoding used for opening files in text mode, `UTF-8` by default
-    - __gc__ (read only) if true (default), the garbage collector is active
-    - __max_arity__ (read only) flag describing there is no maximum arity to compound terms
-    - __max_integer__ (read only) maximum integer value if integers are bounded
-    - __min_integer__ (read only) minimum integer value if integers are bounded
-    - __cpu_count__ (read only) number of physical CPUs or cores in the system
-    - __max_prove_stack_depth__ max allowed depth of stack during prove
-    - __unknown__ determines the behaviour if an undefined procedure is encountered. If fail, the predicate fails silently. Allowed `error`,`fail` or `warning` by default `error`
-    - __home__ (read only) notion of the user home directory
-    - __verify__ extra check for callable term in choice points true/false
-    - __version_data__ (read only) contains structure `jprol(MAJOR, MINOR, PATH)`
-
-
-## Multi-threads
-
-Prolog is a declarative language and it is well for multi-threading. I have added pair predicates to span new threads (`fork/1` and `async/1`), also the engine provides special predicate `waitasync/0` to make inter-process synchronization to wait completion of all spawned threads. The `waitasync/0` predicate can be used only from the main thread (the root goal). Also there is support for locks. You can create critical sections with `lock/1`, `unlock/1` and `trylock/1` predicates. Take a look at the prolog program below, it draws 3000000 color dots through three threads.
-```Prolog
-    threadRed(P) :- for(_, 0, P), rnd(500, X), rnd(400, Y), lock(gfx), pencolor(red), dot(X, Y), unlock(gfx), fail.
-    threadGreen(P) :- for(_, 0, P), rnd(500,X), rnd(400, Y), lock(gfx), pencolor(green), dot(X, Y), unlock(gfx), fail.
-    threadBlue(P) :- for(_, 0, P), rnd(500, X), rnd(400, Y), lock(gfx), pencolor(blue), dot(X,Y), unlock(gfx), fail.
-
-    ?- P = 1000000, time((graphics(500,400), fork([threadRed(P), threadGreen(P), threadBlue(P)]))).
+```java
+try (JProlContext context = new JProlContext("app", new JProlCoreLibrary(), new GreetingLibrary())) {
+    JProlChoicePoint goal = context.makeChoicePoint("greet(world, G).");
+    if (goal.prove() != null) {
+        System.out.println(goal.findVar("G").orElseThrow().getValue().getText());
+    }
+}
 ```
 
-## Example application
+Put Prolog clauses on the library class with `@JProlConsultText` when the rules should load together with the Java predicates. Operators declared with `@JProlOperator` load the same way. The [Conway's Life example](/examples/java/jprol-example-life/src/main/java/com/igormaznitsa/jprol/example/life/LifeLibrary.java) is a full library: the colony rules are Prolog, and the field is a set of Java predicates.
 
-For demo I have written a small GUI application. It is a version of Conway's Life game where [all business rules for colony described in prolog part](/examples/java/jprol-example-life/src/main/java/com/igormaznitsa/jprol/example/life/LifeLibrary.java).   
+# Flags
 
-![Conway's life with JProl](/art/jprol-example-life.png)   
+`set_prolog_flag/2` and `current_prolog_flag/2` read and write the flags below.
 
-## Support of Java Scripting API (JSR-223)
+Read-only:
 
-Since 3.0.0 added support of Java Scripting API as seaparated module `jprol-jsr223`. 
+- `address_bits` is the JVM bitness, usually 32 or 64
+- `os` is `os.name`
+- `arch` is `os.arch`
+- `bounded` is `true`. Integers stay inside `min_integer` and `max_integer`
+- `dialect` is `jprol`
+- `gc` is `false`. The flag is there for compatibility with other Prologs
+- `max_arity` is `Integer.MAX_VALUE`
+- `max_integer` is `Long.MAX_VALUE` and `min_integer` is `Long.MIN_VALUE`
+- `cpu_count` is `Runtime.availableProcessors()`
+- `home` is `user.home`
+- `version_data` is the structure `jprol(Major, Minor, Patch)`
+
+Writable:
+
+- `trace` is `false`. Turn it on to trace call, exit, redo, and fail
+- `encoding` is `UTF-8`
+- `max_prove_stack_depth` is `10000`. The value must be greater than zero
+- `unknown` is `error`. Also `fail` or `warning`, for a call to a predicate that is not defined
+- `verify` is `true`. Library predicates check `validate` before they run
+- `share_knowledge_base` is `false`. A child context then keeps its own knowledge base
+- `allow_library_signarute_conflict` is `false`. The atom is spelled that way. Set it to `true` to allow a dynamic predicate whose signature is already provided by a library
+
+# Several threads
+
+Add `JProlThreadLibrary` before using these predicates.
+
+- `fork/1` takes a list of goals and proves each one on its own task
+- `async/1` starts one goal on a copy of the context
+- `waitasync/0` blocks until those tasks finish. Call it from the root goal. `waitasync/1` takes a timeout in milliseconds
+- `lock/1` is a named reentrant mutex. The same thread can acquire it more than once
+- `unlock/1` releases one acquisition. It fails when this thread does not own the lock
+- `trylock/1` acquires the lock or fails at once
+- Disposing the root context wakes threads blocked in `lock/1`
+
+# Java Scripting API (JSR-223)
+
+`jprol-jsr223` registers a `ScriptEngine` under the name `jprol` and the MIME type `application/jprol`. The engine brings `JProlCoreLibrary` with it. File extensions are `pl`, `prl`, `pro`, and `prolog`.
+
 ```xml
 <dependency>
     <groupId>com.igormaznitsa</groupId>
     <artifactId>jprol-jsr223</artifactId>
-    <version>4.0.0</version>
+    <version>4.0.1</version>
 </dependency>
 ```
 
-Simple use case to show how to use.
+A query starts with `?-`. Bindings supply the input variables and receive the output ones. `eval` returns `true` when the query succeeds.
 
-``` java
+```java
 ScriptEngine engine = new ScriptEngineManager().getEngineByName("jprol");
 engine.eval("mul(A,B,Y) :- Y is A * B.");
 Bindings bindings = new SimpleBindings();
 bindings.put("X", 5);
 bindings.put("Y", 6);
-assertTrue((boolean)engine.eval("?-mul(X,Y,Z).", bindings)); // returns TRUE if proven successfully
-assertEquals(30L, bindings.get("Z"));
+boolean proved = (boolean) engine.eval("?- mul(X,Y,Z).", bindings);
+// proved is true, and bindings.get("Z") is 30L
 ```
 
-It is possible to make a call with specific methods
+`JProlScriptEngine` can also consult and collect every solution. `proveAll` takes the goal without `?-`.
+
 ```java
-JProlScriptEngine engine = (JProlScriptEngine) new ScriptEngineManager().getEngineByMimeType("application/jprol");
+JProlScriptEngine engine = (JProlScriptEngine) new ScriptEngineManager()
+    .getEngineByMimeType("application/jprol");
 engine.consult("mul(A,B,Y) :- Y is A * B.");
-List<Map<String,Object>> results = engine.proveAll("mul(5,6,Z).");
-assertEquals(1, results.size());
-assertEquals(30L, (Long)results.get(0).get("Z"));
+List<Map<String, Object>> results = engine.proveAll("mul(5,6,Z).");
+// one map, and its "Z" is 30L
 ```
 
-# The GUI editor
+# GUI editor
 
-For my prolog learning purposes I maded small GUI script editor which allows to execute prolog scripts and even make some graphics. It is not very strong in debugging but can be used for start of small scripts and test programs.
+The editor is a small desktop program for trying scripts, including graphics. It is a learning tool, not a full debugger. Builds for several operating systems, with and without an embedded JDK, are on the [release page](https://github.com/raydac/jprol/releases/latest).
 
-Its pre-built version for misc OS can be downloaded from [the release page](https://github.com/raydac/java-prolog-parser/releases/latest). It contains as standcalone versions as versions with embedded JDK.
+The editor loads the core, guarded, thread, IO, string, JSON, regex, HTTP, and graphics libraries. This Koch snowflake uses those graphics predicates.
 
-## Prolog and Graphics
-JProl GUI editor module provides predicates to work with graphics and save generated images. As an example, below you can find a program to draw a Koch snowflake fractal.
-```Prolog
+```prolog
 kochsnowflake(N,L) :- settitle('Koch snowflake'), brushcolor(white), graphics(300,300), pencolor(red), time((fractal(N,30,80,L,0,X1,Y1), fractal(N,X1,Y1,L,2.0943951024,X2,Y2), fractal(N,X2,Y2,L,4.1887902048,_,_))).
 
 fractal(0,X,Y,L,A,XN,YN):- !, XN is X+L*cos(A), YN is Y+L*sin(A), XX is round(X),XXN is round(XN), YY is round(Y),YYN is round(YN), plot(XX,YY,XXN,YYN).
@@ -189,4 +213,23 @@ fractal(I,X,Y,L,A,XN,YN):- II is I-1, LL is L/3, A2 is A-1.0471975512, A3 is A+1
 
 ?-kochsnowflake(5,300).
 ```
-![KochSnowflake](https://github.com/raydac/jprol/blob/master/jprolgui.png)
+
+![Koch snowflake](https://github.com/raydac/jprol/blob/master/jprolgui.png)
+
+The same graphics surface can be driven from several threads. `fork/1` is the thread library. `graphics/2`, `pencolor/1`, and `dot/2` are the editor.
+
+```prolog
+threadRed(P) :- for(_, 0, P), rnd(500, X), rnd(400, Y), lock(gfx), pencolor(red), dot(X, Y), unlock(gfx), fail.
+threadGreen(P) :- for(_, 0, P), rnd(500, X), rnd(400, Y), lock(gfx), pencolor(green), dot(X, Y), unlock(gfx), fail.
+threadBlue(P) :- for(_, 0, P), rnd(500, X), rnd(400, Y), lock(gfx), pencolor(blue), dot(X, Y), unlock(gfx), fail.
+
+?- P = 1000000, time((graphics(500,400), fork([threadRed(P), threadGreen(P), threadBlue(P)]))).
+```
+
+[Conway's Life](/examples/java/jprol-example-life/src/main/java/com/igormaznitsa/jprol/example/life/LifeLibrary.java) is the example of the other direction: a Java application whose rules stay in Prolog.
+
+![Conway's Life](/art/jprol-example-life.png)
+
+# This release
+
+**4.0.1 (2026-11-28)** proves faster, uses less memory per context and choice point, and collects `findall/3`, `bagof/3`, and `setof/3` with less copying. `asserta/1` and `assertz/1` keep asserted variable values across the caller's backtracking. Copied contexts, including `async/1` and `fork/1`, keep library override order. The full list is in [changelog.txt](changelog.txt).

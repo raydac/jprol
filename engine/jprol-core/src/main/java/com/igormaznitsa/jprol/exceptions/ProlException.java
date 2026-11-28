@@ -16,20 +16,42 @@
 
 package com.igormaznitsa.jprol.exceptions;
 
+/**
+ * Unchecked failure raised by the engine.
+ */
 public class ProlException extends RuntimeException {
 
+  /**
+   * Creates a new ProlException.
+   *
+   * @param cause underlying failure
+   */
   public ProlException(final Throwable cause) {
     super(cause);
   }
 
+  /**
+   * Creates a new ProlException.
+   *
+   * @param message detail shown with the failure
+   * @param cause   underlying failure
+   */
   public ProlException(final String message, final Throwable cause) {
     super(message, cause);
   }
 
+  /**
+   * Creates a new ProlException.
+   *
+   * @param message detail shown with the failure
+   */
   public ProlException(final String message) {
     super(message);
   }
 
+  /**
+   * Creates a new ProlException.
+   */
   public ProlException() {
     super();
   }

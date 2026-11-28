@@ -30,6 +30,10 @@ public final class NamedList implements List<Object> {
 
   /**
    * Builds a named wrapper around a defensive copy of {@code objects}.
+   *
+   * @param name functor name stored with the list
+   * @param objects elements copied into the list
+   * @return the named list
    */
   public static NamedList namedListOf(final String name, final List<Object> objects) {
     return new NamedList(name, objects);
@@ -37,6 +41,10 @@ public final class NamedList implements List<Object> {
 
   /**
    * Builds a named wrapper around the given elements (varargs may be passed to Prolog as a structure).
+   *
+   * @param name functor name stored with the list
+   * @param objects elements copied into the list
+   * @return the named list
    */
   public static NamedList namedListOf(final String name, final Object... objects) {
     return new NamedList(name, Arrays.asList(objects));
@@ -44,6 +52,8 @@ public final class NamedList implements List<Object> {
 
   /**
    * Functor name used when converting this list to a {@link Term} (see {@link JProlScriptEngineUtils#java2term(Object)}).
+   *
+   * @return the functor name
    */
   public String getName() {
     return this.name;

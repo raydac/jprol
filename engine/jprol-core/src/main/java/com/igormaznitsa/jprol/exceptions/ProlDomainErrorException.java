@@ -23,12 +23,27 @@ import com.igormaznitsa.jprol.data.SourcePosition;
 import com.igormaznitsa.jprol.data.Term;
 import com.igormaznitsa.jprol.data.TermStruct;
 
+/**
+ * Type ProlDomainErrorException.
+ */
 public class ProlDomainErrorException extends ProlAbstractCatchableException {
 
   private static final Term ERROR_TERM = newAtom("domain_error");
 
+  /**
+   * Domain the term was required to belong to.
+   */
   private final String validDomain;
 
+  /**
+   * Creates a new ProlDomainErrorException.
+   *
+   * @param message        detail shown with the failure
+   * @param culprit        term that caused the error
+   * @param cause          underlying failure
+   * @param sourcePosition source position stored on the created term
+   * @param validDomain    the valid domain
+   */
   public ProlDomainErrorException(
       final String message,
       final Term culprit,
@@ -40,6 +55,13 @@ public class ProlDomainErrorException extends ProlAbstractCatchableException {
     this.validDomain = validDomain == null ? UNDEFINED.getText() : validDomain;
   }
 
+  /**
+   * Creates a new ProlDomainErrorException.
+   *
+   * @param validDomain the valid domain
+   * @param culprit term that caused the error
+   * @param cause underlying failure
+   */
   public ProlDomainErrorException(
       final String validDomain,
       final Term culprit,
@@ -48,6 +70,14 @@ public class ProlDomainErrorException extends ProlAbstractCatchableException {
     this(null, culprit, cause, null, validDomain);
   }
 
+  /**
+   * Creates a new ProlDomainErrorException.
+   *
+   * @param validDomain the valid domain
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   * @param cause underlying failure
+   */
   public ProlDomainErrorException(
       final String validDomain,
       final String message,
@@ -56,11 +86,24 @@ public class ProlDomainErrorException extends ProlAbstractCatchableException {
     this(message, culprit, cause, null, validDomain);
   }
 
+  /**
+   * Creates a new ProlDomainErrorException.
+   *
+   * @param validDomain the valid domain
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   */
   public ProlDomainErrorException(final String validDomain, final String message,
                                   final Term culprit) {
     this(message, culprit, null, null, validDomain);
   }
 
+  /**
+   * Creates a new ProlDomainErrorException.
+   *
+   * @param validDomain the valid domain
+   * @param culprit term that caused the error
+   */
   public ProlDomainErrorException(final String validDomain, final Term culprit) {
     this(null, culprit, null, null, validDomain);
   }
@@ -72,6 +115,11 @@ public class ProlDomainErrorException extends ProlAbstractCatchableException {
         this.getCulprit().getText(), (this.validDomain == null ? "not defined" : this.validDomain));
   }
 
+  /**
+   * Get the valid domain of this object.
+   *
+   * @return the valid domain of this object
+   */
   public String getValidDomain() {
     return this.validDomain;
   }

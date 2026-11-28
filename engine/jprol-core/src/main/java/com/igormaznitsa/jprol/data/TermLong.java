@@ -21,6 +21,9 @@ import static com.igormaznitsa.jprol.data.Terms.newLong;
 
 import com.igormaznitsa.jprol.exceptions.ProlEvaluationErrorException;
 
+/**
+ * An integer Prolog number.
+ */
 public final class TermLong extends NumericTerm {
 
   private final long value;

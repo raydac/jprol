@@ -22,15 +22,31 @@ import com.igormaznitsa.jprol.exceptions.ProlTypeErrorException;
 import com.igormaznitsa.jprol.logic.PredicateInvoker;
 import com.igormaznitsa.prologparser.tokenizer.OpAssoc;
 
+/**
+ * Checks that a term has the shape an ISO built-in requires, and throws the matching Prolog
+ * error when it does not.
+ */
 public final class ProlAssertions {
   private ProlAssertions() {
   }
 
+  /**
+   * Whether a ground term satisfies the callable check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isCallableGrounded(final Term grounded) {
     final TermType type = grounded.getTermType();
     return type == STRUCT || (type == ATOM && !(grounded instanceof NumericTerm));
   }
 
+  /**
+   * Whether a ground term satisfies the evaluable check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isEvaluableGrounded(final Term grounded) {
     if (grounded instanceof NumericTerm) {
       return true;
@@ -42,18 +58,42 @@ public final class ProlAssertions {
     return false;
   }
 
+  /**
+   * Whether a ground term satisfies the atom check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isAtomGrounded(final Term grounded) {
     return grounded.getTermType() == ATOM && !(grounded instanceof NumericTerm);
   }
 
+  /**
+   * Whether a ground term satisfies the atomic check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isAtomicGrounded(final Term grounded) {
     return grounded.getTermType() == ATOM || grounded.isNullList();
   }
 
+  /**
+   * Whether a ground term satisfies the name check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isNameGrounded(final Term grounded) {
     return grounded.isGround() && (grounded.isNullList() || !(grounded instanceof CompoundTerm));
   }
 
+  /**
+   * Whether a ground term satisfies the arity check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isArityGrounded(final Term grounded) {
     if (!(grounded instanceof TermLong)) {
       return false;
@@ -62,6 +102,12 @@ public final class ProlAssertions {
     return value >= 0L && value <= Integer.MAX_VALUE;
   }
 
+  /**
+   * Whether a ground term satisfies the prolog string check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isPrologStringGrounded(final Term grounded) {
     if (!(grounded instanceof TermList)) {
       return false;
@@ -70,6 +116,12 @@ public final class ProlAssertions {
     return termList.isNullList() || termList.doesContainOnlyCharCodes();
   }
 
+  /**
+   * Whether a ground term satisfies the format check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isFormatGrounded(final Term grounded) {
     if (grounded.getTermType() == VAR) {
       return false;
@@ -79,6 +131,12 @@ public final class ProlAssertions {
         || isPrologStringGrounded(grounded);
   }
 
+  /**
+   * Whether a ground term satisfies the head check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isHeadGrounded(final Term grounded) {
     switch (grounded.getTermType()) {
       case ATOM:
@@ -91,6 +149,12 @@ public final class ProlAssertions {
     }
   }
 
+  /**
+   * Whether a ground term satisfies the char code list check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isCharCodeListGrounded(final Term grounded) {
     if (!(grounded instanceof TermList)) {
       return false;
@@ -111,6 +175,12 @@ public final class ProlAssertions {
     return true;
   }
 
+  /**
+   * Whether a ground term satisfies the char list check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isCharListGrounded(final Term grounded) {
     if (!(grounded instanceof TermList)) {
       return false;
@@ -133,12 +203,24 @@ public final class ProlAssertions {
     return true;
   }
 
+  /**
+   * Whether a ground term satisfies the operator specifier check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isOperatorSpecifierGrounded(final Term grounded) {
     return grounded.getTermType() == ATOM
         && !(grounded instanceof NumericTerm)
         && OpAssoc.findForName(grounded.getText()).isPresent();
   }
 
+  /**
+   * Whether a ground term satisfies the io mode check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isIoModeGrounded(final Term grounded) {
     if (grounded.getTermType() != ATOM) {
       return false;
@@ -147,6 +229,12 @@ public final class ProlAssertions {
     return "read".equals(text) || "write".equals(text) || "append".equals(text);
   }
 
+  /**
+   * Whether a ground term satisfies the trigger event check.
+   *
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isTriggerEventGrounded(final Term grounded) {
     if (grounded.getTermType() != ATOM) {
       return false;
@@ -157,6 +245,13 @@ public final class ProlAssertions {
         || "onassertretract".equals(value);
   }
 
+  /**
+   * Whether a ground term satisfies the indicator check.
+   *
+   * @param rawTerm  term before it is dereferenced
+   * @param grounded term already dereferenced to a ground value
+   * @return {@code true} when the condition holds
+   */
   public static boolean isIndicatorGrounded(final Term rawTerm, final Term grounded) {
     final Term indicator = grounded instanceof TermStruct ? grounded : rawTerm;
     if (!(indicator instanceof TermStruct)) {
@@ -188,6 +283,12 @@ public final class ProlAssertions {
     return true;
   }
 
+  /**
+   * Prolog error when the term fails the meta check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkMeta(final Term term) {
     Term that = term.tryGround();
     final boolean flag =
@@ -204,6 +305,14 @@ public final class ProlAssertions {
     }
   }
 
+  /**
+   * Returns the term when it satisfies the meta check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the meta check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static Term assertMeta(final Term term) {
     final ProlException exception = checkMeta(term);
     if (exception == null) {
@@ -212,6 +321,14 @@ public final class ProlAssertions {
     throw exception;
   }
 
+  /**
+   * Returns the term when it satisfies the non var check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the non var check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static Term assertNonVar(final Term term) {
     final ProlException exception = checkNonVar(term);
     if (exception == null) {
@@ -220,6 +337,12 @@ public final class ProlAssertions {
     throw exception;
   }
 
+  /**
+   * Prolog error when the term fails the non var check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkNonVar(final Term term) {
     if (term.tryGround().getTermType() == VAR) {
       return new ProlInstantiationErrorException("Expected non-var value", term);
@@ -228,6 +351,14 @@ public final class ProlAssertions {
     }
   }
 
+  /**
+   * Returns the term when it satisfies the ground check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the ground check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static Term assertGround(final Term term) {
     final ProlException exception = checkGround(term);
     if (exception == null) {
@@ -236,6 +367,12 @@ public final class ProlAssertions {
     throw exception;
   }
 
+  /**
+   * Prolog error when the term fails the ground check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkGround(final Term term) {
     if (term.isGround()) {
       return null;
@@ -243,6 +380,14 @@ public final class ProlAssertions {
     return new ProlInstantiationErrorException("Expected ground value", term);
   }
 
+  /**
+   * Returns the term when it satisfies the unbound check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the unbound check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static Term assertUnbound(final Term term) {
     final ProlException exception = checkUnbound(term);
     if (exception == null) {
@@ -251,6 +396,12 @@ public final class ProlAssertions {
     throw exception;
   }
 
+  /**
+   * Prolog error when the term fails the unbound check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkUnbound(final Term term) {
     if (term.isUnground()) {
       return null;
@@ -258,6 +409,14 @@ public final class ProlAssertions {
     return new ProlTypeErrorException("var", "Unbound variable expected: " + term, term);
   }
 
+  /**
+   * Returns the term when it satisfies the struct check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the struct check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static TermStruct assertStruct(final Term term) {
     final ProlException exception = checkStruct(term);
     if (exception != null) {
@@ -266,6 +425,12 @@ public final class ProlAssertions {
     return term.tryGround();
   }
 
+  /**
+   * Prolog error when the term fails the struct check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkStruct(final Term term) {
     final Term that = term.tryGround();
     if (that.getTermType() != STRUCT) {
@@ -274,6 +439,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the arity check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the arity check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static TermLong assertArity(final Term term) {
     final ProlException exception = checkArity(term);
     if (exception != null) {
@@ -282,6 +455,12 @@ public final class ProlAssertions {
     return term.tryGround();
   }
 
+  /**
+   * Prolog error when the term fails the arity check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkArity(final Term term) {
     final Term that = term.tryGround();
     if (that instanceof TermLong) {
@@ -298,6 +477,12 @@ public final class ProlAssertions {
     }
   }
 
+  /**
+   * Whether the term satisfies the atom check.
+   *
+   * @param t term to check
+   * @return {@code true} when the condition holds
+   */
   public static boolean isAtom(final Term t) {
     if (t == null) {
       return false;
@@ -312,6 +497,12 @@ public final class ProlAssertions {
     return result;
   }
 
+  /**
+   * Prolog error when the term fails the format check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkFormat(final Term term) {
     ProlException result = checkNonVar(term);
     if (result == null) {
@@ -326,6 +517,12 @@ public final class ProlAssertions {
     return result;
   }
 
+  /**
+   * Prolog error when the term fails the atom check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkAtom(final Term term) {
     ProlException result = checkNonVar(term);
     if (result == null) {
@@ -336,6 +533,14 @@ public final class ProlAssertions {
     return result;
   }
 
+  /**
+   * Returns the term when it satisfies the atom check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the atom check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static Term assertAtom(final Term term) {
     final ProlException exception = checkAtom(term);
     if (exception == null) {
@@ -344,6 +549,14 @@ public final class ProlAssertions {
     throw exception;
   }
 
+  /**
+   * Returns the term when it satisfies the atom or atom list check, and throws the Prolog
+   * error for that check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the atom or atom list check, and throws the Prolog
+   *     error for that check otherwise
+   */
   public static Term assertAtomOrAtomList(final Term term) {
     final ProlException exception = checkAtomOrAtomList(term);
     if (exception != null) {
@@ -352,6 +565,13 @@ public final class ProlAssertions {
     return term;
   }
 
+  /**
+   * Prolog error when the term fails the atom or atom list check, or null when the check
+   * passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkAtomOrAtomList(final Term term) {
     final Term that = term.tryGround();
     boolean error = true;
@@ -404,6 +624,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the atomic check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the atomic check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static Term assertAtomic(final Term term) {
     final ProlException exception = checkAtomic(term);
     if (exception != null) {
@@ -412,6 +640,12 @@ public final class ProlAssertions {
     return term;
   }
 
+  /**
+   * Prolog error when the term fails the atomic check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkAtomic(final Term term) {
     final Term t = term.tryGround();
     boolean errorType = false;
@@ -435,6 +669,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the byte check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the byte check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static TermLong assertByte(final Term term) {
     final ProlException exception = checkByte(term);
     if (exception != null) {
@@ -443,6 +685,12 @@ public final class ProlAssertions {
     return term.tryGround();
   }
 
+  /**
+   * Prolog error when the term fails the byte check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkByte(final Term term) {
     final Term t = term.tryGround();
     boolean error = true;
@@ -458,6 +706,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the name check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the name check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static Term assertName(final Term term) {
     final ProlException exception = checkName(term);
     if (exception != null) {
@@ -466,6 +722,12 @@ public final class ProlAssertions {
     return term;
   }
 
+  /**
+   * Prolog error when the term fails the name check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkName(final Term term) {
     final Term that = term.tryGround();
     if (that.isGround() && (that.isNullList() || !(that instanceof CompoundTerm))) {
@@ -474,6 +736,14 @@ public final class ProlAssertions {
     return new ProlTypeErrorException("name", that);
   }
 
+  /**
+   * Returns the term when it satisfies the string check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the string check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static TermList assertString(final Term term) {
     final ProlException exception = checkString(term);
     if (exception != null) {
@@ -482,6 +752,12 @@ public final class ProlAssertions {
     return term.tryGround();
   }
 
+  /**
+   * Prolog error when the term fails the string check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkString(final Term term) {
     final Term that = term.tryGround();
     if (that.getTermType() == LIST) {
@@ -499,6 +775,14 @@ public final class ProlAssertions {
     }
   }
 
+  /**
+   * Returns the term when it satisfies the body check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the body check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static Term assertBody(final Term term) {
     final ProlException exception = checkBody(term);
     if (exception != null) {
@@ -507,6 +791,12 @@ public final class ProlAssertions {
     return term;
   }
 
+  /**
+   * Prolog error when the term fails the body check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkBody(final Term term) {
     final Term that = term.tryGround();
     if ((that.getTermType() == TermType.ATOM && !(that instanceof NumericTerm)) ||
@@ -517,6 +807,14 @@ public final class ProlAssertions {
     }
   }
 
+  /**
+   * Returns the term when it satisfies the callable check, and throws the Prolog error for
+   * that check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the callable check, and throws the Prolog error for
+   *     that check otherwise
+   */
   public static Term assertCallable(final Term term) {
     final ProlException exception = checkCallable(term);
     if (exception != null) {
@@ -525,6 +823,12 @@ public final class ProlAssertions {
     return term;
   }
 
+  /**
+   * Prolog error when the term fails the callable check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkCallable(final Term term) {
     final Term t = term.tryGround();
     final boolean nonCallable;
@@ -555,6 +859,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the char check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the char check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static Term assertChar(final Term term) {
     final ProlException exception = checkChar(term);
     if (exception != null) {
@@ -563,6 +875,12 @@ public final class ProlAssertions {
     return term;
   }
 
+  /**
+   * Prolog error when the term fails the char check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkChar(final Term term) {
     final Term t = term.tryGround();
     final boolean error = t.getTermType() != TermType.ATOM
@@ -574,6 +892,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the character code check, and throws the Prolog error
+   * for that check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the character code check, and throws the Prolog error
+   *     for that check otherwise
+   */
   public static Term assertCharacterCode(final Term term) {
     final ProlException exception = checkCharCode(term);
     if (exception != null) {
@@ -582,6 +908,12 @@ public final class ProlAssertions {
     return term;
   }
 
+  /**
+   * Prolog error when the term fails the char code check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkCharCode(final Term term) {
     final Term t = term.tryGround();
     if (t instanceof TermLong) {
@@ -596,6 +928,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the char code list check, and throws the Prolog error
+   * for that check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the char code list check, and throws the Prolog error
+   *     for that check otherwise
+   */
   public static TermList assertCharCodeList(final Term term) {
     final ProlException exception = checkCharCodeList(term);
     if (exception != null) {
@@ -604,6 +944,12 @@ public final class ProlAssertions {
     return term.tryGround();
   }
 
+  /**
+   * Prolog error when the term fails the char code list check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkCharCodeList(final Term term) {
     final Term t = term.tryGround();
     int errorCode = 0;
@@ -649,6 +995,14 @@ public final class ProlAssertions {
     }
   }
 
+  /**
+   * Returns the term when it satisfies the char list check, and throws the Prolog error for
+   * that check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the char list check, and throws the Prolog error for
+   *     that check otherwise
+   */
   public static TermList assertCharList(final Term term) {
     final ProlException exception = checkCharList(term);
     if (exception != null) {
@@ -657,6 +1011,12 @@ public final class ProlAssertions {
     return term.tryGround();
   }
 
+  /**
+   * Prolog error when the term fails the char list check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkCharList(final Term term) {
     final Term t = term.tryGround();
     int errorCode = 0;
@@ -700,6 +1060,14 @@ public final class ProlAssertions {
     }
   }
 
+  /**
+   * Returns the term when it satisfies the compound check, and throws the Prolog error for
+   * that check otherwise.
+   *
+   * @param t term to check
+   * @return the term when it satisfies the compound check, and throws the Prolog error for
+   *     that check otherwise
+   */
   public static Term assertCompound(final Term t) {
     final ProlException exception = checkCompound(t);
     if (exception != null) {
@@ -708,6 +1076,12 @@ public final class ProlAssertions {
     return t;
   }
 
+  /**
+   * Prolog error when the term fails the compound check, or null when the check passes.
+   *
+   * @param t term to check
+   * @return the result
+   */
   public static ProlException checkCompound(final Term t) {
     final Term that = t.tryGround();
     switch (that.getTermType()) {
@@ -724,6 +1098,14 @@ public final class ProlAssertions {
     }
   }
 
+  /**
+   * Returns the term when it satisfies the evaluable check, and throws the Prolog error for
+   * that check otherwise.
+   *
+   * @param t term to check
+   * @return the term when it satisfies the evaluable check, and throws the Prolog error for
+   *     that check otherwise
+   */
   public static Term assertEvaluable(final Term t) {
     final ProlException exception = checkEvaluable(t);
     if (exception != null) {
@@ -732,6 +1114,12 @@ public final class ProlAssertions {
     return t.tryGround();
   }
 
+  /**
+   * Prolog error when the term fails the evaluable check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkEvaluable(final Term term) {
     final Term t = term.tryGround();
     boolean error = true;
@@ -752,6 +1140,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the head check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param t term to check
+   * @return the term when it satisfies the head check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static Term assertHead(final Term t) {
     final ProlException exception = checkHead(t);
     if (exception != null) {
@@ -760,6 +1156,12 @@ public final class ProlAssertions {
     return t;
   }
 
+  /**
+   * Prolog error when the term fails the head check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkHead(final Term term) {
     final Term t = term.tryGround();
     boolean error = true;
@@ -786,6 +1188,12 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Requires the term to satisfy the in byte check, and throws the Prolog error for that check
+   * otherwise.
+   *
+   * @param t term to check
+   */
   public static void assertInByte(final Term t) {
     assertNonVar(t);
     boolean error = false;
@@ -802,6 +1210,12 @@ public final class ProlAssertions {
     }
   }
 
+  /**
+   * Requires the term to satisfy the in character check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param t term to check
+   */
   public static void assertInCharacter(final Term t) {
     assertNonVar(t);
     boolean error = false;
@@ -818,6 +1232,12 @@ public final class ProlAssertions {
     }
   }
 
+  /**
+   * Requires the term to satisfy the in character code check, and throws the Prolog error for
+   * that check otherwise.
+   *
+   * @param t term to check
+   */
   public static void assertInCharacterCode(final Term t) {
     assertNonVar(t);
     boolean error = false;
@@ -834,6 +1254,12 @@ public final class ProlAssertions {
     }
   }
 
+  /**
+   * Prolog error when the term fails the integer check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkInteger(final Term term) {
     final Term that = term.tryGround();
     if (!(that instanceof TermLong)) {
@@ -842,6 +1268,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the integer check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param t term to check
+   * @return the term when it satisfies the integer check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static TermLong assertInteger(final Term t) {
     final ProlException exception = checkInteger(t);
     if (exception == null) {
@@ -850,6 +1284,12 @@ public final class ProlAssertions {
     throw exception;
   }
 
+  /**
+   * Prolog error when the term fails the float check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkFloat(final Term term) {
     final Term that = term.tryGround();
     if (!(that instanceof TermDouble)) {
@@ -858,6 +1298,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the float check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param t term to check
+   * @return the term when it satisfies the float check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static TermDouble assertFloat(final Term t) {
     final ProlException exception = checkFloat(t);
     if (exception == null) {
@@ -866,6 +1314,12 @@ public final class ProlAssertions {
     throw exception;
   }
 
+  /**
+   * Prolog error when the term fails the number check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkNumber(final Term term) {
     final Term that = term.tryGround();
     if (!(that instanceof NumericTerm)) {
@@ -874,6 +1328,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the operator specifier check, and throws the Prolog
+   * error for that check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the operator specifier check, and throws the Prolog
+   *     error for that check otherwise
+   */
   public static Term assertOperatorSpecifier(final Term term) {
     final ProlException exception = checkOperatorSpecifier(term);
     if (exception != null) {
@@ -882,6 +1344,13 @@ public final class ProlAssertions {
     return term;
   }
 
+  /**
+   * Prolog error when the term fails the operator specifier check, or null when the check
+   * passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkOperatorSpecifier(final Term term) {
     final Term that = term.tryGround();
     boolean error;
@@ -900,6 +1369,14 @@ public final class ProlAssertions {
 
   }
 
+  /**
+   * Returns the term when it satisfies the number check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param t term to check
+   * @return the term when it satisfies the number check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static NumericTerm assertNumber(final Term t) {
     final ProlException exception = checkNumber(t);
     if (exception == null) {
@@ -908,6 +1385,14 @@ public final class ProlAssertions {
     throw exception;
   }
 
+  /**
+   * Returns the term when it satisfies the io mode check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the io mode check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static Term assertIoMode(final Term term) {
     final ProlException exception = checkIoMode(term);
     if (exception != null) {
@@ -916,6 +1401,12 @@ public final class ProlAssertions {
     return term;
   }
 
+  /**
+   * Prolog error when the term fails the io mode check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkIoMode(final Term term) {
     final Term t = term.tryGround();
     boolean error = true;
@@ -931,6 +1422,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the goal check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param t term to check
+   * @return the term when it satisfies the goal check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static Term assertGoal(final Term t) {
     final ProlException exception = checkGoal(t);
     if (exception != null) {
@@ -939,6 +1438,12 @@ public final class ProlAssertions {
     return t.tryGround();
   }
 
+  /**
+   * Prolog error when the term fails the goal check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkGoal(final Term term) {
     final Term that = term.tryGround();
     if ((that.getTermType() == TermType.ATOM && !(that instanceof NumericTerm)) ||
@@ -950,6 +1455,14 @@ public final class ProlAssertions {
     }
   }
 
+  /**
+   * Returns the term when it satisfies the list check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param t term to check
+   * @return the term when it satisfies the list check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static TermList assertList(final Term t) {
     final ProlException exception = checkList(t);
     if (exception != null) {
@@ -958,6 +1471,12 @@ public final class ProlAssertions {
     return t.tryGround();
   }
 
+  /**
+   * Prolog error when the term fails the list check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkList(final Term term) {
     final Term t = term.tryGround();
     if (t.getTermType() != LIST) {
@@ -966,6 +1485,12 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Prolog error when the term fails the var check, or null when the check passes.
+   *
+   * @param t term to check
+   * @return the result
+   */
   public static ProlException checkVar(final Term t) {
     if (t.isUnground() && t.getTermType() != VAR) {
       return new ProlTypeErrorException("var", "Unbound variable expected: " + t, t);
@@ -973,6 +1498,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the var check, and throws the Prolog error for that
+   * check otherwise.
+   *
+   * @param t term to check
+   * @return the term when it satisfies the var check, and throws the Prolog error for that
+   *     check otherwise
+   */
   public static TermVar assertVar(final Term t) {
     final ProlException exception = checkVar(t);
     if (exception != null) {
@@ -981,6 +1514,14 @@ public final class ProlAssertions {
     return t.tryGround();
   }
 
+  /**
+   * Returns the term when it satisfies the indicator check, and throws the Prolog error for
+   * that check otherwise.
+   *
+   * @param t term to check
+   * @return the term when it satisfies the indicator check, and throws the Prolog error for
+   *     that check otherwise
+   */
   public static TermStruct assertIndicator(final Term t) {
     final ProlException prolException = checkIndicator(t);
     if (prolException == null) {
@@ -989,6 +1530,12 @@ public final class ProlAssertions {
     throw prolException;
   }
 
+  /**
+   * Prolog error when the term fails the indicator check, or null when the check passes.
+   *
+   * @param t term to check
+   * @return the result
+   */
   public static ProlException checkIndicator(final Term t) {
     final ProlException unbound = checkNonVar(t);
     if (unbound != null) {
@@ -1040,6 +1587,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the non empty list check, and throws the Prolog error
+   * for that check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the non empty list check, and throws the Prolog error
+   *     for that check otherwise
+   */
   public static Term assertNonEmptyList(final Term term) {
     final ProlException exception = checkNonEmptyList(term);
     if (exception != null) {
@@ -1048,6 +1603,12 @@ public final class ProlAssertions {
     return term;
   }
 
+  /**
+   * Prolog error when the term fails the non empty list check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static ProlException checkNonEmptyList(final Term term) {
     final Term t = term.tryGround();
     if (t.getTermType() != LIST) {
@@ -1060,6 +1621,12 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Prolog error when the term fails the trigger event check, or null when the check passes.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   @SuppressWarnings("SpellCheckingInspection")
   public static ProlException checkTriggerEvent(final Term term) {
     final Term t = term.tryGround();
@@ -1077,6 +1644,14 @@ public final class ProlAssertions {
     return null;
   }
 
+  /**
+   * Returns the term when it satisfies the trigger event check, and throws the Prolog error
+   * for that check otherwise.
+   *
+   * @param term term to check or store
+   * @return the term when it satisfies the trigger event check, and throws the Prolog error
+   *     for that check otherwise
+   */
   public Term assertTriggerEvent(final Term term) {
     final ProlException exception = checkTriggerEvent(term);
     if (exception != null) {

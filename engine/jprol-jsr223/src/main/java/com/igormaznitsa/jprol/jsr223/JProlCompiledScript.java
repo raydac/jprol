@@ -83,6 +83,8 @@ public final class JProlCompiledScript extends CompiledScript
 
   /**
    * {@link JProlContext} used at compile time (the same instance the {@linkplain #getEngine() engine} used on that thread).
+   *
+   * @return context captured when the script was compiled
    */
   public JProlContext getCompiledContext() {
     this.assertNotDisposed();

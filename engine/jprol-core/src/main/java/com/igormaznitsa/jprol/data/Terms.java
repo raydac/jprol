@@ -21,12 +21,33 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Factories for atoms, numbers, variables, lists, and structures.
+ */
 public final class Terms {
+
+  /**
+   * Atom whose text is empty.
+   */
   public static final Term EMPTY_ATOM = new Term("", SourcePosition.UNKNOWN);
+  /**
+   * Atom written as {@code []}, distinct from the empty list term.
+   */
   public static final Term EMPTY_LIST_ATOM = new Term("[]", SourcePosition.UNKNOWN);
+  /**
+   * Atom {@code true}.
+   */
   public static final Term TRUE = new Term("true", SourcePosition.UNKNOWN);
+  /**
+   * Atom {@code false}.
+   */
   public static final Term FALSE = new Term("false", SourcePosition.UNKNOWN);
+  /**
+   * Functor of a list cell, the atom {@code .}.
+   */
   public static final Term LIST_FUNCTOR = new Term(".", SourcePosition.UNKNOWN);
+  private Terms() {
+  }
 
   private static final long MIN_CACHED = -128L;
   private static final long MAX_CACHED = 1024L;
@@ -39,10 +60,23 @@ public final class Terms {
     }
   }
 
+  /**
+   * Creates an atom with the given text.
+   *
+   * @param text atom text, numeric text, or validation text
+   * @return the result
+   */
   public static Term newAtom(final String text) {
     return newAtom(text, SourcePosition.UNKNOWN);
   }
 
+  /**
+   * Creates an atom with the given text.
+   *
+   * @param text           atom text, numeric text, or validation text
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static Term newAtom(final String text,
                              final SourcePosition sourcePosition) {
     if (".".equals(text) && sourcePosition.isUnknown()) {
@@ -60,35 +94,87 @@ public final class Terms {
     }
   }
 
+  /**
+   * Creates a floating-point number.
+   *
+   * @param text atom text, numeric text, or validation text
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermDouble newDouble(final String text,
                                      final SourcePosition sourcePosition) {
     return new TermDouble(text, sourcePosition);
   }
 
+  /**
+   * Creates a floating-point number.
+   *
+   * @param text atom text, numeric text, or validation text
+   * @return the result
+   */
   public static TermDouble newDouble(final String text) {
     return new TermDouble(text, SourcePosition.UNKNOWN);
   }
 
+  /**
+   * Creates a floating-point number.
+   *
+   * @param value stored value
+   * @return the result
+   */
   public static TermDouble newDouble(final double value) {
     return new TermDouble(value, SourcePosition.UNKNOWN);
   }
 
+  /**
+   * Creates a floating-point number.
+   *
+   * @param value stored value
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermDouble newDouble(final double value, final SourcePosition sourcePosition) {
     return new TermDouble(value, sourcePosition);
   }
 
+  /**
+   * Creates an integer, reusing a cached instance for small values.
+   *
+   * @param text atom text, numeric text, or validation text
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermLong newLong(final String text, final SourcePosition sourcePosition) {
     return new TermLong(text, sourcePosition);
   }
 
+  /**
+   * Creates an integer, reusing a cached instance for small values.
+   *
+   * @param text atom text, numeric text, or validation text
+   * @return the result
+   */
   public static TermLong newLong(final String text) {
     return new TermLong(text, SourcePosition.UNKNOWN);
   }
 
+  /**
+   * Creates an integer, reusing a cached instance for small values.
+   *
+   * @param value stored value
+   * @return the result
+   */
   public static TermLong newLong(final long value) {
     return newLong(value, SourcePosition.UNKNOWN);
   }
 
+  /**
+   * Creates an integer, reusing a cached instance for small values.
+   *
+   * @param value stored value
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermLong newLong(final long value,
                                  final SourcePosition sourcePosition) {
     TermLong result;
@@ -103,14 +189,31 @@ public final class Terms {
     return result;
   }
 
+  /**
+   * Creates a list cell or the empty list.
+   *
+   * @return the result
+   */
   public static TermList newList() {
     return NULL_LIST;
   }
 
+  /**
+   * Creates a list cell or the empty list.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static TermList newList(final Term term) {
     return new TermList(term, term.getSourcePosition());
   }
 
+  /**
+   * Creates a list cell or the empty list.
+   *
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermList newList(final SourcePosition sourcePosition) {
     if (sourcePosition == null || sourcePosition == SourcePosition.UNKNOWN) {
       return NULL_LIST;
@@ -119,54 +222,136 @@ public final class Terms {
     }
   }
 
+  /**
+   * Creates a list cell or the empty list.
+   *
+   * @param term term to check or store
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermList newList(final Term term, final SourcePosition sourcePosition) {
     return new TermList(term, sourcePosition);
   }
 
+  /**
+   * Creates a list cell or the empty list.
+   *
+   * @param head first element of the list cell
+   * @param tail tail of the list cell
+   * @return the result
+   */
   public static TermList newList(final Term head, final Term tail) {
     return newList(head, tail, SourcePosition.UNKNOWN);
   }
 
+  /**
+   * Creates a list cell or the empty list.
+   *
+   * @param head first element of the list cell
+   * @param tail tail of the list cell
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermList newList(final Term head,
                                  final Term tail,
                                  final SourcePosition sourcePosition) {
     return new TermList(head, tail, sourcePosition);
   }
 
+  /**
+   * Creates a named variable. The same name does not reuse an existing instance.
+   *
+   * @param name name to resolve
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermVar newVar(final String name, final SourcePosition sourcePosition) {
     return new TermVar(name, sourcePosition);
   }
 
+  /**
+   * Creates a named variable. The same name does not reuse an existing instance.
+   *
+   * @param name name to resolve
+   * @return the result
+   */
   public static TermVar newVar(final String name) {
     return new TermVar(name, SourcePosition.UNKNOWN);
   }
 
+  /**
+   * Creates a fresh anonymous variable.
+   *
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermVar newAnonymousVar(final SourcePosition sourcePosition) {
     return new TermVar((Term) null, sourcePosition);
   }
 
+  /**
+   * Creates a fresh anonymous variable.
+   *
+   * @return the result
+   */
   public static TermVar newAnonymousVar() {
     return new TermVar((Term) null, SourcePosition.UNKNOWN);
   }
 
+  /**
+   * Creates a structure. A structure created here resolves a library predicate on first use.
+   *
+   * @param functor functor of the structure
+   * @return the result
+   */
   public static TermStruct newStruct(final Term functor) {
     return new TermStruct(functor, functor.getSourcePosition());
   }
 
+  /**
+   * Creates a structure. A structure created here resolves a library predicate on first use.
+   *
+   * @param functor functor of the structure
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermStruct newStruct(final Term functor, final SourcePosition sourcePosition) {
     return new TermStruct(functor, sourcePosition);
   }
 
+  /**
+   * Creates a structure. A structure created here resolves a library predicate on first use.
+   *
+   * @param functor functor of the structure
+   * @param elements elements of the list, in order
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermStruct newStruct(final String functor,
                                      final Term[] elements,
                                      final SourcePosition sourcePosition) {
     return new TermStruct(functor, elements, sourcePosition);
   }
 
+  /**
+   * Creates a structure. A structure created here resolves a library predicate on first use.
+   *
+   * @param functor functor of the structure
+   * @param elements elements of the list, in order
+   * @return the result
+   */
   public static TermStruct newStruct(final Term functor, final Term... elements) {
     return new TermStruct(functor, elements, functor.getSourcePosition());
   }
 
+  /**
+   * Creates a structure. A structure created here resolves a library predicate on first use.
+   *
+   * @param functor functor of the structure
+   * @param elements elements of the list, in order
+   * @param processor processor used the next time the structure is called
+   * @return the result
+   */
   public static TermStruct newStruct(final Term functor,
                                      final Term[] elements,
                                      final PredicateInvoker processor
@@ -174,6 +359,14 @@ public final class Terms {
     return new TermStruct(functor, elements, functor.getSourcePosition(), processor);
   }
 
+  /**
+   * Creates a structure. A structure created here resolves a library predicate on first use.
+   *
+   * @param functor functor of the structure
+   * @param elements elements of the list, in order
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermStruct newStruct(final Term functor,
                                      final Term[] elements,
                                      final SourcePosition sourcePosition
@@ -181,6 +374,14 @@ public final class Terms {
     return new TermStruct(functor, elements, sourcePosition);
   }
 
+  /**
+   * Creates a structure. A structure created here resolves a library predicate on first use.
+   *
+   * @param functor functor of the structure
+   * @param elements elements of the list, in order
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermStruct newStruct(final Term functor,
                                      final List<Term> elements,
                                      final SourcePosition sourcePosition
@@ -188,6 +389,15 @@ public final class Terms {
     return new TermStruct(functor, elements.toArray(EMPTY_ARRAY), sourcePosition);
   }
 
+  /**
+   * Creates a structure. A structure created here resolves a library predicate on first use.
+   *
+   * @param functor functor of the structure
+   * @param elements elements of the list, in order
+   * @param processor processor used the next time the structure is called
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermStruct newStruct(final Term functor,
                                      final Term[] elements,
                                      final PredicateInvoker processor,
@@ -333,6 +543,13 @@ public final class Terms {
     return rebuilt;
   }
 
+  /**
+   * Converts a term produced by the Prolog parser into an engine term.
+   *
+   * @param context engine context for the call
+   * @param term term to check or store
+   * @return the result
+   */
   public static Term fromParsed(final JProlContext context, final PrologTerm term) {
     if (term.getType() == com.igormaznitsa.prologparser.terms.TermType.ATOM
         || term.getType() == com.igormaznitsa.prologparser.terms.TermType.OPERATOR) {
@@ -342,6 +559,12 @@ public final class Terms {
     }
   }
 
+  /**
+   * Creates an integer or a float from numeric text.
+   *
+   * @param string numeric text
+   * @return the result
+   */
   public static NumericTerm newNumeric(final String string) {
     try {
       return Terms.newLong(Long.parseLong(string));

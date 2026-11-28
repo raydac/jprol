@@ -37,6 +37,9 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
+/**
+ * A compound term with a functor and arguments.
+ */
 public class TermStruct extends CompoundTerm {
 
   static final Term[] EMPTY_ARRAY = new Term[0];
@@ -82,14 +85,30 @@ public class TermStruct extends CompoundTerm {
     return true;
   }
 
+  /**
+   * Get the functor of this structure.
+   *
+   * @return the functor of this structure
+   */
   public final Term getFunctor() {
     return this.functor;
   }
 
+  /**
+   * Get the arguments of this structure.
+   *
+   * @return the arguments of this structure
+   */
   public final Term[] getArguments() {
     return this.arguments.clone();
   }
 
+  /**
+   * Replaces one argument. The index is zero-based.
+   *
+   * @param index    zero-based argument index
+   * @param argument term stored at that index
+   */
   public void setArgumentAt(final int index, final Term argument) {
     this.arguments[index] = argument;
     this.clonePlan = null;
@@ -183,15 +202,32 @@ public class TermStruct extends CompoundTerm {
     return StreamSupport.stream(new PreOrderTermSpliterator(this), false);
   }
 
+  /**
+   * Get the argument at of this structure.
+   *
+   * @param <T> type parameter
+   * @param index zero-based argument index
+   * @return the argument at of this structure
+   */
   @SuppressWarnings("unchecked")
   public <T extends Term> T getArgumentAt(final int index) {
     return (T) this.arguments[index];
   }
 
+  /**
+   * Get the arity of this structure.
+   *
+   * @return the arity of this structure
+   */
   public int getArity() {
     return this.arguments.length;
   }
 
+  /**
+   * Whether this structure is clause.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isClause() {
     final int arity = this.getArity();
     if (arity != 1 && arity != 2) {
@@ -432,10 +468,20 @@ public class TermStruct extends CompoundTerm {
     }
   }
 
+  /**
+   * Get the predicate processor of this structure.
+   *
+   * @return the predicate processor of this structure
+   */
   public final PredicateInvoker getPredicateProcessor() {
     return this.predicateProcessor;
   }
 
+  /**
+   * Stores the processor used the next time this structure is called as a goal.
+   *
+   * @param processor processor used the next time the structure is called
+   */
   public void setPredicateProcessor(final PredicateInvoker processor) {
     this.predicateProcessor = requireNonNull(processor);
   }

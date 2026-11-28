@@ -57,6 +57,11 @@ public final class DefaultKeyValueTermStore implements KeyValueTermStore {
     forRemove.forEach(this.store::remove);
   }
 
+  /**
+   * Name of this store.
+   *
+   * @return the result
+   */
   public String getName() {
     return this.name;
   }
@@ -91,6 +96,11 @@ public final class DefaultKeyValueTermStore implements KeyValueTermStore {
     return this.store.isEmpty();
   }
 
+  /**
+   * Stored terms keyed by name.
+   *
+   * @return the result
+   */
   public Map<String, Term> getMap() {
     return unmodifiableMap(this.store);
   }

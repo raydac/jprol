@@ -22,30 +22,64 @@ import static com.igormaznitsa.jprol.data.Terms.newStruct;
 import com.igormaznitsa.jprol.data.Term;
 import com.igormaznitsa.jprol.data.TermStruct;
 
+/**
+ * Type ProlExistenceErrorException.
+ */
 public class ProlExistenceErrorException extends ProlAbstractCatchableException {
 
   private static final Term ERROR_TERM = newAtom("existence_error");
 
+  /**
+   * Kind of object that was required to exist.
+   */
   private final String objectType;
 
+  /**
+   * Creates a new ProlExistenceErrorException.
+   *
+   * @param objectType the object type
+   * @param culprit    term that caused the error
+   * @param cause      underlying failure
+   */
   public ProlExistenceErrorException(final String objectType, final Term culprit,
                                      final Throwable cause) {
     super(culprit, cause);
     this.objectType = objectType == null ? UNDEFINED.getText() : objectType;
   }
 
+  /**
+   * Creates a new ProlExistenceErrorException.
+   *
+   * @param objectType the object type
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   * @param cause underlying failure
+   */
   public ProlExistenceErrorException(final String objectType, final String message,
                                      final Term culprit, final Throwable cause) {
     super(message, culprit, cause, null);
     this.objectType = objectType == null ? UNDEFINED.getText() : objectType;
   }
 
+  /**
+   * Creates a new ProlExistenceErrorException.
+   *
+   * @param objectType the object type
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   */
   public ProlExistenceErrorException(final String objectType, final String message,
                                      final Term culprit) {
     super(message, culprit);
     this.objectType = objectType == null ? UNDEFINED.getText() : objectType;
   }
 
+  /**
+   * Creates a new ProlExistenceErrorException.
+   *
+   * @param objectType the object type
+   * @param culprit term that caused the error
+   */
   public ProlExistenceErrorException(final String objectType, final Term culprit) {
     super(culprit);
     this.objectType = objectType == null ? UNDEFINED.getText() : objectType;

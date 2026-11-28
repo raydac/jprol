@@ -16,6 +16,10 @@ import java.util.List;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+/**
+ * Checks predicate arguments against the mode and type strings declared on a library
+ * predicate.
+ */
 public final class AutoArgumentValidator {
 
   private static final Predicate<TermStruct> ANY = x -> true;
@@ -30,6 +34,12 @@ public final class AutoArgumentValidator {
     return validator == null || validator == ANY;
   }
 
+  /**
+   * Parses validation strings such as {@code +atom,?list} into mode and type pairs.
+   *
+   * @param argumentsTypes validation strings, one allowed combination per entry
+   * @return the result
+   */
   public static List<List<ModificatorArgument>> parse(final String[] argumentsTypes) {
     final List<List<ModificatorArgument>> result = new ArrayList<>();
     for (final String s : argumentsTypes) {
@@ -56,6 +66,14 @@ public final class AutoArgumentValidator {
     return result;
   }
 
+  /**
+   * Builds the check applied to a goal of the given arity before the predicate runs.
+   *
+   * @param arity        number of arguments the goal must have
+   * @param allArguments allowed mode and type combinations
+   * @param assertMode   when true, a failing check throws instead of only rejecting the goal
+   * @return the result
+   */
   public static Predicate<TermStruct> makeFor(
       final int arity,
       final List<List<ModificatorArgument>> allArguments,
@@ -154,6 +172,9 @@ public final class AutoArgumentValidator {
     }
   }
 
+  /**
+   * One mode and type pair taken from a predicate validation string.
+   */
   public static final class ModificatorArgument {
     private static final int FAST_GENERAL = 0;
     private static final int FAST_PLUS_EVALUABLE = 1;
@@ -231,14 +252,30 @@ public final class AutoArgumentValidator {
       return FAST_GENERAL;
     }
 
+    /**
+     * Mode required for the argument.
+     *
+     * @return the result
+     */
     public ValidateModificator getModificator() {
       return this.modificator;
     }
 
+    /**
+     * Type required for the argument.
+     *
+     * @return the result
+     */
     public ValidateType getArgType() {
       return this.validateType;
     }
 
+    /**
+     * Whether the term satisfies this mode and type.
+     *
+     * @param term term to check or store
+     * @return {@code true} when the condition holds
+     */
     public boolean test(final Term term) {
       if (this.alwaysAccepts) {
         return true;
@@ -323,6 +360,12 @@ public final class AutoArgumentValidator {
           || this.validateType.testGrounded(term, grounded);
     }
 
+    /**
+     * Prolog error for a term that fails this mode and type, or {@code null} when it passes.
+     *
+     * @param term term to check or store
+     * @return the result
+     */
     public ProlException findException(final Term term) {
       final ProlException result = this.modificator.findException(term);
       if (result != null) {

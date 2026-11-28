@@ -1,6 +1,7 @@
 package com.igormaznitsa.jprol.jsr223;
 
 import static com.igormaznitsa.jprol.jsr223.NamedList.namedListOf;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -14,9 +15,14 @@ import com.igormaznitsa.jprol.data.Terms;
 import com.igormaznitsa.jprol.libs.JProlCoreLibrary;
 import com.igormaznitsa.jprol.libs.JProlIoLibrary;
 import com.igormaznitsa.jprol.logic.JProlContext;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -61,15 +67,30 @@ public class JProlJSR223Test {
     assertNotNull(manager, "ScriptEngineManager should be created successfully");
   }
 
+  private static String stampedProjectVersion() throws IOException {
+    try (InputStream in = JProlScriptEngineFactory.class.getResourceAsStream(
+        "/com/igormaznitsa/jprol/jsr223/build-version.properties");
+         Reader reader = new InputStreamReader(in, UTF_8)) {
+      final Properties properties = new Properties();
+      properties.load(reader);
+      final String version = properties.getProperty("version").strip();
+      assertFalse(version.contains("${"), version);
+      return version;
+    }
+  }
+
   @Test
   @Order(2)
   @DisplayName("Test available script engines discovery")
-  void testAvailableEngines() {
+  void testAvailableEngines() throws IOException {
     List<ScriptEngineFactory> factories = manager.getEngineFactories();
     assertNotNull(factories, "Engine factories list should not be null");
 
     System.out.println("\n=== Available Script Engines ===");
     for (final ScriptEngineFactory factory : factories) {
+      if ("JProl".equals(factory.getEngineName())) {
+        assertEquals(stampedProjectVersion(), factory.getEngineVersion());
+      }
       System.out.printf("Engine: %s %s (%s)%n",
           factory.getEngineName(),
           factory.getEngineVersion(),

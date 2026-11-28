@@ -7,10 +7,18 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+/**
+ * Walks the operators registered in one table.
+ */
 public final class OperatorIterator implements CloseableIterator<TermOperator> {
   private final Iterator<TermOperatorContainer> iterator;
   private Iterator<TermOperator> operatorIterator;
 
+  /**
+   * Walks every operator in the given containers.
+   *
+   * @param iterator iterator to wrap
+   */
   public OperatorIterator(final Iterator<TermOperatorContainer> iterator) {
     final List<TermOperatorContainer> containers = new ArrayList<>();
     iterator.forEachRemaining(containers::add);

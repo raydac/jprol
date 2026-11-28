@@ -34,6 +34,9 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.function.Predicate;
 
+/**
+ * Calls the Java method that implements one library predicate.
+ */
 public final class PredicateInvoker {
 
   private static final MethodHandles.Lookup METHOD_LOOKUP = MethodHandles.publicLookup();
@@ -48,6 +51,9 @@ public final class PredicateInvoker {
   private static final MethodType EVALUABLE_INVOKER_TYPE =
       MethodType.methodType(Term.class, JProlChoicePoint.class, TermStruct.class);
 
+  /**
+   * Invoker that fails immediately and is never a real predicate.
+   */
   public static final PredicateInvoker NULL_INVOKER =
       new PredicateInvoker(null, false, true, false, false, x -> true, null, null);
 
@@ -70,6 +76,18 @@ public final class PredicateInvoker {
   private final AutoArgumentValidator.CompiledValidator compiledValidator;
   private final Predicate<TermStruct> termValidator;
 
+  /**
+   * Creates a new PredicateInvoker.
+   *
+   * @param owner         the owner
+   * @param guarded       the guarded
+   * @param determined    the determined
+   * @param evaluable     the evaluable
+   * @param affectsChain  the affects chain
+   * @param termValidator the term validator
+   * @param signature     predicate indicator in {@code name/arity} form
+   * @param method        the method
+   */
   public PredicateInvoker(
       final AbstractJProlLibrary owner,
       final boolean guarded,
@@ -387,30 +405,67 @@ public final class PredicateInvoker {
     return this.pureDeterministicTest;
   }
 
+  /**
+   * Whether calling this predicate replaces the current goal chain.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean doesChangeGoalChain() {
     return this.changesGoalChain;
   }
 
+  /**
+   * Whether this invoker is determined.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isDetermined() {
     return this.determined;
   }
 
+  /**
+   * Whether this invoker is evaluable.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isEvaluable() {
     return this.evaluable;
   }
 
+  /**
+   * Get the library of this invoker.
+   *
+   * @return the library of this invoker
+   */
   public AbstractJProlLibrary getLibrary() {
     return this.ownerLibrary;
   }
 
+  /**
+   * Get the signature of this invoker.
+   *
+   * @return the signature of this invoker
+   */
   public String getSignature() {
     return this.predicateSignature;
   }
 
+  /**
+   * Get the method of this invoker.
+   *
+   * @return the method of this invoker
+   */
   public MethodHandle getMethod() {
     return this.methodHandle;
   }
 
+  /**
+   * Evaluates this predicate as an arithmetic expression.
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   public Term executeEvaluable(final JProlChoicePoint goal, final TermStruct predicate) {
     try {
       if (this.directEvaluable != null) {
@@ -440,6 +495,13 @@ public final class PredicateInvoker {
     }
   }
 
+  /**
+   * Runs the predicate and reports whether the goal succeeds.
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   public boolean execute(final JProlChoicePoint goal, final TermStruct predicate) {
     try {
       if (this.guarded

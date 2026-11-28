@@ -22,14 +22,31 @@ import com.igormaznitsa.prologparser.tokenizer.Op;
 import com.igormaznitsa.prologparser.tokenizer.OpAssoc;
 import java.io.PrintWriter;
 
+/**
+ * One operator name, precedence, and associativity.
+ */
 public final class TermOperator extends Term {
 
+  /**
+   * Highest precedence an operator can have.
+   */
   public static final int PRIORITY_MAX = 0;
+  /**
+   * Lowest precedence an operator can have.
+   */
   public static final int PRIORITY_MIN = 1200;
 
   private final Op op;
   private final String signature;
 
+  /**
+   * Creates a new TermOperator.
+   *
+   * @param priority       the priority
+   * @param type           associativity to drop
+   * @param name           name to resolve
+   * @param sourcePosition source position stored on the created term
+   */
   public TermOperator(final int priority, final OpAssoc type, final String name,
                       final SourcePosition sourcePosition) {
     super(name, sourcePosition);
@@ -59,6 +76,11 @@ public final class TermOperator extends Term {
     this.op = Op.make(priority, type, name);
   }
 
+  /**
+   * Parser operator with the same name, precedence, and associativity.
+   *
+   * @return the result
+   */
   public Op asOperator() {
     return Op.make(this.getPrecedence(), this.getType(), this.getText());
   }
@@ -68,6 +90,11 @@ public final class TermOperator extends Term {
     return OPERATOR;
   }
 
+  /**
+   * Get the type of this operator.
+   *
+   * @return the type of this operator
+   */
   public OpAssoc getType() {
     return this.op.getAssoc();
   }
@@ -106,10 +133,20 @@ public final class TermOperator extends Term {
     return this.getText();
   }
 
+  /**
+   * Get the type as string of this operator.
+   *
+   * @return the type as string of this operator
+   */
   public String getTypeAsString() {
     return this.op.getAssoc().getText();
   }
 
+  /**
+   * Writes the operator directive for this operator.
+   *
+   * @param writer destination of the printed text
+   */
   public void write(final PrintWriter writer) {
     writer.print(":- op(");
     writer.print(this.op.getPrecedence());

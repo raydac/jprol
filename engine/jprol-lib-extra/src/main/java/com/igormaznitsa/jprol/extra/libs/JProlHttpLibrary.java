@@ -35,16 +35,28 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Built-ins that send an HTTP request and read the response.
+ */
 @SuppressWarnings({"EmptyMethod", "unused", "checkstyle:AbbreviationAsWordInName"})
 public final class JProlHttpLibrary extends AbstractJProlLibrary {
 
   private static final Term DEFAULT_REQUEST_METHOD = Terms.newAtom("GET");
   private final Function<URL, HttpURLConnection> urlConnectionFactory;
 
+  /**
+   * Creates a new JProlHttpLibrary.
+   */
   public JProlHttpLibrary() {
     this("jprol-http-lib", JProlHttpLibrary::makeConnection);
   }
 
+  /**
+   * Creates a new JProlHttpLibrary.
+   *
+   * @param libraryUid           the library uid
+   * @param urlConnectionFactory the url connection factory
+   */
   public JProlHttpLibrary(final String libraryUid,
                           final Function<URL, HttpURLConnection> urlConnectionFactory) {
     super(libraryUid);
@@ -92,6 +104,15 @@ public final class JProlHttpLibrary extends AbstractJProlLibrary {
     return found;
   }
 
+  /**
+   * Make HTTP request which parameters from the left list, the response represented as the
+   * right list. The format of lists is [name1=value1,name2=value2,..nameN=valueN] ({@code
+   * http_req/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "http_req/2", validate = {
       "+list,?list"}, reference = "Make HTTP request which parameters from the left list, the response represented as the right list. The format of lists is [name1=value1,name2=value2,..nameN=valueN]")
   public boolean predicateHTTP_REQ(final JProlChoicePoint goal,
@@ -243,20 +264,59 @@ public final class JProlHttpLibrary extends AbstractJProlLibrary {
     return true;
   }
 
+  /**
+   * Names accepted in the option list of an HTTP request.
+   */
   public enum HttpRequestParameters {
+    /**
+     * Option {@code url}.
+     */
     URL,
+    /**
+     * Option {@code method}.
+     */
     METHOD,
+    /**
+     * Option {@code connect_timeout}.
+     */
     CONNECT_TIMEOUT,
+    /**
+     * Option {@code read_timeout}.
+     */
     READ_TIMEOUT,
+    /**
+     * Option {@code headers}.
+     */
     HEADERS,
+    /**
+     * Option {@code follow_redirections}.
+     */
     FOLLOW_REDIRECTIONS,
+    /**
+     * Option {@code body}.
+     */
     BODY
   }
 
+  /**
+   * Names returned in the result of an HTTP request.
+   */
   public enum HttpRespnseParameters {
+    /**
+     * Option {@code headers}.
+     */
     HEADERS,
+    /**
+     * Option {@code response_code}.
+     */
     RESPONSE_CODE,
+    /**
+     * Option {@code response_message}.
+     */
     RESPONSE_MESSAGE,
+    /**
+     * Option {@code body}.
+     */
     BODY
   }
 

@@ -40,8 +40,14 @@ import java.util.Spliterators;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/**
+ * A Prolog list, including the empty list.
+ */
 public final class TermList extends TermStruct {
 
+  /**
+   * The empty list.
+   */
   public static final TermList NULL_LIST = new TermList();
   private static final int INDEX_HEAD = 0;
   private static final int INDEX_TAIL = 1;
@@ -68,14 +74,33 @@ public final class TermList extends TermStruct {
         PredicateInvoker.NULL_INVOKER, "./2");
   }
 
+  /**
+   * List of the given elements, or the empty list when there are none.
+   *
+   * @param elements elements of the list, in order
+   * @return the result
+   */
   public static TermList listOf(final Term... elements) {
     return asList(Arrays.asList(elements), SourcePosition.UNKNOWN);
   }
 
+  /**
+   * List of the given elements, or the empty list when there are none.
+   *
+   * @param elements elements of the list, in order
+   * @return the result
+   */
   public static TermList listOf(final List<Term> elements) {
     return asList(elements, SourcePosition.UNKNOWN);
   }
 
+  /**
+   * List of the given elements.
+   *
+   * @param elements       elements of the list, in order
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermList asList(final List<Term> elements,
                                 final SourcePosition sourcePosition) {
     if (elements.isEmpty()) {
@@ -93,6 +118,12 @@ public final class TermList extends TermStruct {
     }
   }
 
+  /**
+   * List built by splitting one structure into elements.
+   *
+   * @param element the element
+   * @return the result
+   */
   public static TermList makeListFromElementWithSplitStructure(final Term element) {
     switch (element.getTermType()) {
       case LIST:
@@ -133,6 +164,14 @@ public final class TermList extends TermStruct {
     }
   }
 
+  /**
+   * List of the same elements ordered by {@code comparator}. Duplicates are dropped when
+   * {@code removeDuplication} is true.
+   *
+   * @param comparator order of the elements
+   * @param removeDuplication when true, equal neighbours are dropped after sorting
+   * @return the result
+   */
   public TermList sort(final Comparator<Term> comparator, final boolean removeDuplication) {
     final Term[] terms = this.toArray(false);
     Arrays.sort(terms, comparator);
@@ -156,6 +195,11 @@ public final class TermList extends TermStruct {
     return sortedList;
   }
 
+  /**
+   * Elements of this list in reverse order.
+   *
+   * @return the result
+   */
   public TermList reverse() {
     if (this.isNullList()) {
       return this;
@@ -191,11 +235,23 @@ public final class TermList extends TermStruct {
     return new ListElementIterator(this);
   }
 
+  /**
+   * First element.
+   *
+   * @param <T> type parameter
+   * @return the result
+   */
   @SuppressWarnings("unchecked")
   public <T extends Term> T getHead() {
     return (T) this.arguments[INDEX_HEAD];
   }
 
+  /**
+   * List that follows the first element.
+   *
+   * @param <T> type parameter
+   * @return the result
+   */
   @SuppressWarnings("unchecked")
   public <T extends Term> T getTail() {
     final Term tail = this.arguments[INDEX_TAIL];
@@ -227,18 +283,14 @@ public final class TermList extends TermStruct {
     return cursor;
   }
 
-  public int calculateLength() {
-    int length = 0;
-    TermList current = this;
-    while (!current.isNullList()) {
-      length++;
-      final Term tail = current.getTail();
-      if (tail.getTermType() != LIST) {
-        break;
-      }
-      current = (TermList) tail;
-    }
-    return length;
+  /**
+   * Replaces the tail of this cell.
+   *
+   * @param newTail tail that replaces the current one
+   */
+  public void setTail(final Term newTail) {
+    this.arguments[INDEX_TAIL] = requireNonNull(newTail, "Null is not allowed as list tail");
+    this.invalidateClonePlan();
   }
 
   @Override
@@ -381,9 +433,23 @@ public final class TermList extends TermStruct {
     return TermType.LIST;
   }
 
-  public void setTail(final Term newTail) {
-    this.arguments[INDEX_TAIL] = requireNonNull(newTail, "Null is not allowed as list tail");
-    this.invalidateClonePlan();
+  /**
+   * Number of elements, walking a tail that is already bound.
+   *
+   * @return the result
+   */
+  public int calculateLength() {
+    int length = 0;
+    TermList current = this;
+    while (!current.isNullList()) {
+      length++;
+      final Term tail = current.getTail();
+      if (tail.getTermType() != LIST) {
+        break;
+      }
+      current = (TermList) tail;
+    }
+    return length;
   }
 
   @Override
@@ -533,6 +599,11 @@ public final class TermList extends TermStruct {
     return "./2";
   }
 
+  /**
+   * Tail of the last cell. The empty list returns itself.
+   *
+   * @return the result
+   */
   public Term findLastTail() {
     if (this.isNullList()) {
       return NULL_LIST;
@@ -547,6 +618,11 @@ public final class TermList extends TermStruct {
     }
   }
 
+  /**
+   * List with its last element replaced.
+   *
+   * @param newLastElement the new last element
+   */
   public void replaceLastElement(final Term newLastElement) {
     if (isNullList()) {
       throw new ProlCriticalError("Attempt to change Null list");
@@ -687,6 +763,12 @@ public final class TermList extends TermStruct {
     return builder.toString();
   }
 
+  /**
+   * Elements of this list, not including a non-list tail.
+   *
+   * @param includeNonListTail the include non list tail
+   * @return the result
+   */
   public Term[] toArray(final boolean includeNonListTail) {
     if (this.isNullList()) {
       return EMPTY_ARRAY;
@@ -712,6 +794,11 @@ public final class TermList extends TermStruct {
     return arraylist.toArray(EMPTY_ARRAY);
   }
 
+  /**
+   * Atom whose text is the characters stored in this list.
+   *
+   * @return the result
+   */
   public Term toAtom() {
     if (this.isNullList()) {
       return new Term("<empty>", this.getSourcePosition());
@@ -779,6 +866,11 @@ public final class TermList extends TermStruct {
     return false;
   }
 
+  /**
+   * Whether every element is a character code.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean doesContainOnlyCharCodes() {
     TermList current = this;
     while (current != null) {

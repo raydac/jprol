@@ -25,6 +25,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Operators that share one name.
+ */
 public final class TermOperatorContainer extends SpecialTerm {
 
   private final TermOperator opFZ;
@@ -43,6 +46,13 @@ public final class TermOperatorContainer extends SpecialTerm {
     this.opZFZ = opZFZ;
   }
 
+  /**
+   * Container that holds the operators of one name.
+   *
+   * @param operator       the operator
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermOperatorContainer makeFor(final TermOperator operator,
                                               final SourcePosition sourcePosition) {
     switch (operator.getType()) {
@@ -61,6 +71,12 @@ public final class TermOperatorContainer extends SpecialTerm {
     }
   }
 
+  /**
+   * Container that holds the operators of one name.
+   *
+   * @param operator the operator
+   * @return the result
+   */
   public TermOperatorContainer makeFor(final TermOperator operator) {
     switch (operator.getType()) {
       case FX:
@@ -115,6 +131,11 @@ public final class TermOperatorContainer extends SpecialTerm {
     return OPERATORS;
   }
 
+  /**
+   * Writes the operator directives for this name.
+   *
+   * @param writer destination of the printed text
+   */
   public void write(final PrintWriter writer) {
     if (this.opFZ != null) {
       this.opFZ.write(writer);
@@ -127,6 +148,12 @@ public final class TermOperatorContainer extends SpecialTerm {
     }
   }
 
+  /**
+   * Get the for exact type of this operator container.
+   *
+   * @param type associativity to drop
+   * @return the for exact type of this operator container
+   */
   public TermOperator getForExactType(final OpAssoc type) {
     TermOperator result = null;
     switch (type) {
@@ -163,6 +190,12 @@ public final class TermOperatorContainer extends SpecialTerm {
     return null;
   }
 
+  /**
+   * Container without the operator of the given associativity.
+   *
+   * @param type associativity to drop
+   * @return the result
+   */
   public TermOperatorContainer removeType(final OpAssoc type) {
     switch (type) {
       case FX:
@@ -195,6 +228,11 @@ public final class TermOperatorContainer extends SpecialTerm {
     }
   }
 
+  /**
+   * Fresh parser container for the operators stored under this name.
+   *
+   * @return the result
+   */
   public OpContainer asOpContainer() {
     return OpContainer.make(
         this.getText(),
@@ -223,6 +261,11 @@ public final class TermOperatorContainer extends SpecialTerm {
     return Objects.hash(this.getText(), this.opFZ, this.opZF, this.opZFZ);
   }
 
+  /**
+   * Operators stored for this name.
+   *
+   * @return the result
+   */
   public List<TermOperator> makeList() {
     final List<TermOperator> result = new ArrayList<>(3);
     final TermOperator fz = this.opFZ;

@@ -9,14 +9,29 @@ import com.igormaznitsa.jprol.logic.JProlContext;
  */
 public final class ProlContextUncaughtException extends ProlException {
 
+  /**
+   * Context that was active when the failure escaped.
+   */
   private final JProlContext source;
 
+  /**
+   * Creates a new ProlContextUncaughtException.
+   *
+   * @param source  Prolog source
+   * @param message detail shown with the failure
+   * @param cause   underlying failure
+   */
   public ProlContextUncaughtException(final JProlContext source, final String message,
                                       final Throwable cause) {
     super(message, cause);
     this.source = source;
   }
 
+  /**
+   * Context that was active when the failure escaped.
+   *
+   * @return the result
+   */
   public JProlContext getSource() {
     return this.source;
   }

@@ -22,34 +22,73 @@ import static com.igormaznitsa.jprol.data.Terms.newStruct;
 import com.igormaznitsa.jprol.data.Term;
 import com.igormaznitsa.jprol.data.TermStruct;
 
+/**
+ * Type ProlRepresentationErrorException.
+ */
 public class ProlRepresentationErrorException extends ProlAbstractCatchableException {
 
   private static final Term TERM_ERROR = newAtom("representation_error");
+  /**
+   * Representation limit that was exceeded.
+   */
   private final String errorCode;
 
+  /**
+   * Creates a new ProlRepresentationErrorException.
+   *
+   * @param errorCode the error code
+   * @param culprit   term that caused the error
+   * @param cause     underlying failure
+   */
   public ProlRepresentationErrorException(final String errorCode, final Term culprit,
                                           final Throwable cause) {
     super(culprit, cause);
     this.errorCode = errorCode == null ? UNDEFINED.getText() : errorCode;
   }
 
+  /**
+   * Creates a new ProlRepresentationErrorException.
+   *
+   * @param errorCode the error code
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   * @param cause underlying failure
+   */
   public ProlRepresentationErrorException(final String errorCode, final String message,
                                           final Term culprit, final Throwable cause) {
     super(message, culprit, cause, null);
     this.errorCode = errorCode == null ? UNDEFINED.getText() : errorCode;
   }
 
+  /**
+   * Creates a new ProlRepresentationErrorException.
+   *
+   * @param errorCode the error code
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   */
   public ProlRepresentationErrorException(final String errorCode, final String message,
                                           final Term culprit) {
     super(message, culprit);
     this.errorCode = errorCode == null ? UNDEFINED.getText() : errorCode;
   }
 
+  /**
+   * Creates a new ProlRepresentationErrorException.
+   *
+   * @param flag the flag
+   * @param culprit term that caused the error
+   */
   public ProlRepresentationErrorException(final String flag, final Term culprit) {
     super(culprit);
     this.errorCode = flag == null ? UNDEFINED.getText() : flag;
   }
 
+  /**
+   * Get the error code of this object.
+   *
+   * @return the error code of this object
+   */
   public String getErrorCode() {
     return errorCode;
   }

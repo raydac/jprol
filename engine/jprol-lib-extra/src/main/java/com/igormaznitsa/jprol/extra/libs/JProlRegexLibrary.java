@@ -33,9 +33,15 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import java.util.stream.Collectors;
 
+/**
+ * Built-ins that match, split, and replace text with a regular expression.
+ */
 @SuppressWarnings({"EmptyMethod", "unused", "checkstyle:AbbreviationAsWordInName"})
 public class JProlRegexLibrary extends AbstractJProlLibrary {
 
+  /**
+   * Creates a new JProlRegexLibrary.
+   */
   public JProlRegexLibrary() {
     super("jprol-regex-lib");
   }
@@ -48,6 +54,12 @@ public class JProlRegexLibrary extends AbstractJProlLibrary {
     return TermList.listOf(array);
   }
 
+  /**
+   * Java pattern flags named by the term.
+   *
+   * @param flags the flags
+   * @return the result
+   */
   public static int makePatternCompileFlags(final Term flags) {
     int compileFlags = 0;
     if (flags instanceof TermList) {
@@ -90,6 +102,15 @@ public class JProlRegexLibrary extends AbstractJProlLibrary {
     return compileFlags;
   }
 
+  /**
+   * Splits the given input sequence around matches of this pattern, it uses Java
+   * Pattern.split(). Format is regex_split(regex, text, TargetList, [options]) ({@code
+   * regex_split/4}).
+   *
+   * @param goal      choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "regex_split/4", validate = {
       "+atom,+atom,?list,+list"},
       reference = "Splits the given input sequence around matches of this pattern, it uses Java Pattern.split(). Format is regex_split(regex, text, TargetList, [options]).")
@@ -114,6 +135,15 @@ public class JProlRegexLibrary extends AbstractJProlLibrary {
     return argTargetList.unifyWith(resultList);
   }
 
+  /**
+   * Attempts to find the next subsequence of the input sequence that matches the pattern, it
+   * uses Java Matcher.find(). Format is regex_find(regex, text, TargetList, [options]) ({@code
+   * regex_find/4}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "regex_find/4", validate = {
       "+atom,+atom,?list,+list"},
       reference = "Attempts to find the next subsequence of the input sequence that matches the pattern, it uses Java Matcher.find(). Format is regex_find(regex, text, TargetList, [options]).")
@@ -147,6 +177,14 @@ public class JProlRegexLibrary extends AbstractJProlLibrary {
     return argTargetList.unifyWith(TermList.listOf(foundGroups));
   }
 
+  /**
+   * Replace all text for Java regex. Example:
+   * regex_replace_all('\\\\s+','my-url-with-spaces','-',Result) ({@code regex_replace_all/4}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "regex_replace_all/4", validate = {
       "+atom,+atom,+atom,?atom"},
       reference = "Replace all text for Java regex. Example: regex_replace_all('\\\\s+','my-url-with-spaces','-',Result).")
@@ -167,6 +205,14 @@ public class JProlRegexLibrary extends AbstractJProlLibrary {
     return argTarget.unifyWith(Terms.newAtom(processed));
   }
 
+  /**
+   * Attempts to match the entire region against the pattern., it uses Java Matcher.matches().
+   * Format is regex_matches(regex, text, [options]) ({@code regex_matches/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "regex_matches/3", validate = {
       "+atom,+atom,+list"},
       reference = "Attempts to match the entire region against the pattern., it uses Java Matcher.matches(). Format is regex_matches(regex, text, [options]).")

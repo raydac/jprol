@@ -16,20 +16,42 @@
 
 package com.igormaznitsa.jprol.exceptions;
 
+/**
+ * Failure raised when a knowledge base cannot complete an operation.
+ */
 public class ProlKnowledgeBaseException extends ProlException {
 
+  /**
+   * Creates a new ProlKnowledgeBaseException.
+   */
   public ProlKnowledgeBaseException() {
     super();
   }
 
+  /**
+   * Creates a new ProlKnowledgeBaseException.
+   *
+   * @param message detail shown with the failure
+   */
   public ProlKnowledgeBaseException(final String message) {
     super(message);
   }
 
+  /**
+   * Creates a new ProlKnowledgeBaseException.
+   *
+   * @param message detail shown with the failure
+   * @param cause   underlying failure
+   */
   public ProlKnowledgeBaseException(final String message, final Throwable cause) {
     super(message, cause);
   }
 
+  /**
+   * Creates a new ProlKnowledgeBaseException.
+   *
+   * @param cause underlying failure
+   */
   public ProlKnowledgeBaseException(Throwable cause) {
     super(cause);
   }

@@ -23,35 +23,74 @@ import com.igormaznitsa.jprol.data.Term;
 import com.igormaznitsa.jprol.data.TermStruct;
 import java.util.Locale;
 
+/**
+ * Type ProlEvaluationErrorException.
+ */
 public class ProlEvaluationErrorException extends ProlAbstractCatchableException {
 
   private static final Term TERM_ERROR = newAtom("evaluation_error");
 
+  /**
+   * Arithmetic error that was raised.
+   */
   private final String error;
 
+  /**
+   * Creates a new ProlEvaluationErrorException.
+   *
+   * @param error   formal part of the error ball
+   * @param culprit term that caused the error
+   * @param cause   underlying failure
+   */
   public ProlEvaluationErrorException(final String error, final Term culprit,
                                       final Throwable cause) {
     super(culprit, cause);
     this.error = error == null ? UNDEFINED.getText() : error;
   }
 
+  /**
+   * Creates a new ProlEvaluationErrorException.
+   *
+   * @param error formal part of the error ball
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   * @param cause underlying failure
+   */
   public ProlEvaluationErrorException(final String error, final String message, final Term culprit,
                                       final Throwable cause) {
     super(message, culprit, cause, null);
     this.error = error == null ? UNDEFINED.getText() : error;
   }
 
+  /**
+   * Creates a new ProlEvaluationErrorException.
+   *
+   * @param error formal part of the error ball
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   */
   public ProlEvaluationErrorException(final String error, final String message,
                                       final Term culprit) {
     super(message, culprit);
     this.error = error == null ? UNDEFINED.getText() : error;
   }
 
+  /**
+   * Creates a new ProlEvaluationErrorException.
+   *
+   * @param error formal part of the error ball
+   * @param culprit term that caused the error
+   */
   public ProlEvaluationErrorException(final String error, final Term culprit) {
     super(culprit);
     this.error = error;
   }
 
+  /**
+   * Get the error of this object.
+   *
+   * @return the error of this object
+   */
   public String getError() {
     return this.error;
   }

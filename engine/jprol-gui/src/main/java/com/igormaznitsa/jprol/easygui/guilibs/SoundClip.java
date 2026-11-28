@@ -11,6 +11,9 @@ import javax.sound.sampled.LineEvent;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
+/**
+ * A sound loaded from bytes that can be played and stopped.
+ */
 public final class SoundClip implements AutoCloseable {
 
   private final AtomicBoolean playing = new AtomicBoolean();
@@ -19,6 +22,11 @@ public final class SoundClip implements AutoCloseable {
   private final AtomicBoolean closed = new AtomicBoolean();
   private final AudioInputStream audioStream;
 
+  /**
+   * Creates a new SoundClip.
+   *
+   * @param resourceData encoded sound bytes
+   */
   public SoundClip(final byte[] resourceData) {
     try {
       this.clip = AudioSystem.getClip();
@@ -65,6 +73,11 @@ public final class SoundClip implements AutoCloseable {
     }
   }
 
+  /**
+   * Starts playback and returns this clip.
+   *
+   * @return the result
+   */
   public SoundClip play() {
     if (this.closed.get()) {
       throw new IllegalStateException("Closed");
@@ -88,6 +101,12 @@ public final class SoundClip implements AutoCloseable {
     }
   }
 
+  /**
+   * Starts playback and returns this clip.
+   *
+   * @param loops how many extra times the clip plays after the first
+   * @return the result
+   */
   public SoundClip play(final int loops) {
     if (this.closed.get()) {
       throw new IllegalStateException("Closed");
@@ -112,6 +131,11 @@ public final class SoundClip implements AutoCloseable {
     }
   }
 
+  /**
+   * Stops playback and returns this clip.
+   *
+   * @return the result
+   */
   public SoundClip stop() {
     if (this.closed.get()) {
       throw new IllegalStateException("Closed");
@@ -131,6 +155,11 @@ public final class SoundClip implements AutoCloseable {
     }
   }
 
+  /**
+   * Whether this clip is playing.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isPlaying() {
     if (this.closed.get()) {
       return false;

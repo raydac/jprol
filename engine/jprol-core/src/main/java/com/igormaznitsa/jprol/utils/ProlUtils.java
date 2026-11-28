@@ -57,14 +57,28 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/**
+ * Small helpers shared by the engine and the libraries.
+ */
 public final class ProlUtils {
 
+  /**
+   * Operator used when a signature is parsed as {@code name/arity}.
+   */
   public static final TermOperator SIGNATURE_OPERATOR =
       new TermOperator(400, OpAssoc.YFX, "/", SourcePosition.UNKNOWN);
 
   private ProlUtils() {
   }
 
+  /**
+   * Whole file read with {@code charset}.
+   *
+   * @param file    file to read or write
+   * @param charset charset of the file
+   * @return the result
+   * @throws IOException when the file cannot be read or written
+   */
   public static String readAsString(final File file, final Charset charset) throws IOException {
     final StringBuilder builder = new StringBuilder();
     try (Reader reader = new BufferedReader(
@@ -80,6 +94,12 @@ public final class ProlUtils {
     return builder.toString();
   }
 
+  /**
+   * Text decoded from a list of character codes, or empty when the list is not such a list.
+   *
+   * @param list list to walk
+   * @return the value when present, otherwise empty
+   */
   public static Optional<String> fromCharCodeList(final TermList list) {
     if (list.isNullList()) {
       return Optional.of("");
@@ -109,6 +129,12 @@ public final class ProlUtils {
     return Optional.of(buffer.toString());
   }
 
+  /**
+   * List of character codes for the text.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static TermList toCharCodeList(final Term term) {
     final String text = term.getText();
 
@@ -125,6 +151,11 @@ public final class ProlUtils {
     }
   }
 
+  /**
+   * Address width of the running virtual machine, 32 or 64.
+   *
+   * @return the result
+   */
   public static int getJvmBitness() {
     String data = System.getProperty("sun.arch.data.model", "");
     if (data.contains("32")) {
@@ -133,6 +164,13 @@ public final class ProlUtils {
     return 64;
   }
 
+  /**
+   * List of character codes for the text.
+   *
+   * @param text atom text, numeric text, or validation text
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermList toCharCodeList(final String text, final SourcePosition sourcePosition) {
     if (text == null || text.isEmpty()) {
       return Terms.newList(sourcePosition);
@@ -144,6 +182,13 @@ public final class ProlUtils {
     return TermList.asList(codes, sourcePosition);
   }
 
+  /**
+   * List of one-character atoms for the text.
+   *
+   * @param term term to check or store
+   * @param sourcePosition source position stored on the created term
+   * @return the result
+   */
   public static TermList toCharList(final Term term, final SourcePosition sourcePosition) {
     final String text = term.getText();
     final int len = text.length();
@@ -175,6 +220,15 @@ public final class ProlUtils {
     return resultList;
   }
 
+  /**
+   * Elements of the list after {@code mapper} is applied to each of them.
+   *
+   * @param <T> type parameter
+   * @param list list to walk
+   * @param includeNonListTail the include non list tail
+   * @param mapper function applied to each element
+   * @return the result
+   */
   public static <T> List<T> listToMappedValues(final TermList list,
                                                final boolean includeNonListTail,
                                                final Function<Term, T> mapper) {
@@ -184,6 +238,12 @@ public final class ProlUtils {
     return Stream.of(list.toArray(includeNonListTail)).map(mapper).collect(Collectors.toList());
   }
 
+  /**
+   * Failures stored on futures that did not complete with a term.
+   *
+   * @param futures tasks that may have failed
+   * @return the result
+   */
   public static Throwable[] extractErrors(final List<CompletableFuture<Term>> futures) {
     return futures.stream().filter(CompletableFuture::isCompletedExceptionally).map(x -> {
       try {
@@ -197,6 +257,14 @@ public final class ProlUtils {
     }).filter(Objects::nonNull).toArray(Throwable[]::new);
   }
 
+  /**
+   * Iterator that closes {@code onClose} when it is closed.
+   *
+   * @param <T> type parameter
+   * @param iterator iterator to wrap
+   * @param onClose action run when the iterator is closed
+   * @return the result
+   */
   public static <T> CloseableIterator<T> makeCloseableIterator(final Iterator<T> iterator,
                                                                final Runnable onClose) {
     return new CloseableIterator<>() {
@@ -221,6 +289,13 @@ public final class ProlUtils {
     };
   }
 
+  /**
+   * Writes {@code seq} to {@code file} as UTF-8.
+   *
+   * @param file file to read or write
+   * @param seq text to write
+   * @throws IOException when the file cannot be read or written
+   */
   public static void writeAsUtf8(final File file, final CharSequence seq) throws IOException {
     try (Writer writer = new BufferedWriter(
         new OutputStreamWriter(new FileOutputStream(file, false), StandardCharsets.UTF_8))) {
@@ -229,6 +304,13 @@ public final class ProlUtils {
     }
   }
 
+  /**
+   * Whole file read as UTF-8.
+   *
+   * @param file file to read or write
+   * @return the result
+   * @throws IOException when the file cannot be read or written
+   */
   public static String readAsUtf8(final File file) throws IOException {
     try (BufferedReader reader = new BufferedReader(
         new InputStreamReader(Files.newInputStream(file.toPath()), StandardCharsets.UTF_8))) {
@@ -245,6 +327,13 @@ public final class ProlUtils {
     }
   }
 
+  /**
+   * List formed by adding {@code term} at the end of {@code nullableList}.
+   *
+   * @param nullableList list to extend, or {@code null} to start a new list
+   * @param term term to check or store
+   * @return the result
+   */
   public static TermList createOrAppendToList(final TermList nullableList, final Term term) {
     final TermList newList = Terms.newList(term, term.getSourcePosition());
 
@@ -256,6 +345,12 @@ public final class ProlUtils {
     return newList;
   }
 
+  /**
+   * Text safe to place inside a quoted atom.
+   *
+   * @param string numeric text
+   * @return the result
+   */
   public static String escapeSrc(final String string) {
 
     if (string.isEmpty()) {
@@ -305,6 +400,12 @@ public final class ProlUtils {
     return builder.toString();
   }
 
+  /**
+   * Predicate indicator text of the term, or null when the term is not an indicator.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public static String indicatorAsStringOrNull(final Term term) {
     final TermStruct struct = term.tryGround();
 
@@ -320,6 +421,12 @@ public final class ProlUtils {
     return null;
   }
 
+  /**
+   * Signature with a quoted predicate name reduced to the bare {@code name/arity} form.
+   *
+   * @param signature predicate indicator in {@code name/arity} form
+   * @return the result
+   */
   public static String normalizeSignature(final String signature) {
     if (signature == null) {
       return null;
@@ -345,6 +452,12 @@ public final class ProlUtils {
     return sig;
   }
 
+  /**
+   * Duration written as a short clock text.
+   *
+   * @param duration duration to format
+   * @return the result
+   */
   public static String asTimeString(final Duration duration) {
     if (duration == null) {
       return null;
@@ -356,6 +469,13 @@ public final class ProlUtils {
     return String.format("%02d:%02d:%02d.%03d", hours, minutes, seconds, milliseconds);
   }
 
+  /**
+   * Text made of {@code counter} copies of {@code c}.
+   *
+   * @param s the s
+   * @param counter number of copies
+   * @return the result
+   */
   public static String repeat(final String s, final int counter) {
     if (s == null || s.isEmpty()) {
       return s;
@@ -368,15 +488,35 @@ public final class ProlUtils {
     return result.toString();
   }
 
+  /**
+   * Prefix that keeps a global name distinct for one context.
+   *
+   * @param context engine context for the call
+   * @return the result
+   */
   public static String makeContextAwareGlobalValuePrefix(final JProlContext context) {
     return context.getName() + ":::";
   }
 
+  /**
+   * Name that keeps a global value distinct for one context.
+   *
+   * @param context engine context for the call
+   * @param name name to resolve
+   * @return the result
+   */
   public static String makeContextAwareGlobalValueName(final JProlContext context,
                                                        final String name) {
     return makeContextAwareGlobalValuePrefix(context) + name;
   }
 
+  /**
+   * Text made of {@code counter} copies of {@code c}.
+   *
+   * @param c character to repeat
+   * @param counter number of copies
+   * @return the result
+   */
   public static String repeat(final char c, final int counter) {
     final StringBuilder result = new StringBuilder();
     // keep for android compatibility
@@ -386,6 +526,12 @@ public final class ProlUtils {
     return result.toString();
   }
 
+  /**
+   * Predicate name and arity parsed from {@code name/arity}.
+   *
+   * @param signature predicate indicator in {@code name/arity} form
+   * @return the result
+   */
   public static ProlPair<String, Integer> parseSignaturePair(final String signature) {
     if (signature == null) {
       throw new NullPointerException("Null signature not allowed");
@@ -421,6 +567,12 @@ public final class ProlUtils {
     return ProlPair.makeOf(namePart, arity);
   }
 
+  /**
+   * Canonical name/arity form of the signature, or null when the text is not a signature.
+   *
+   * @param signature predicate indicator in {@code name/arity} form
+   * @return the result
+   */
   public static String reassembleSignatureOrNull(final String signature) {
     try {
       final ProlPair<String, Integer> parsed = parseSignaturePair(signature);

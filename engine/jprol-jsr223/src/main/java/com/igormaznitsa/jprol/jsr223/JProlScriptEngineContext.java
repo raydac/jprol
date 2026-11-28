@@ -104,6 +104,8 @@ public class JProlScriptEngineContext
 
   /**
    * Factory that created this context.
+   *
+   * @return factory that created this context
    */
   public JProlScriptEngineFactory getFactory() {
     return this.factory;
@@ -121,6 +123,8 @@ public class JProlScriptEngineContext
 
   /**
    * Returns the current thread's {@link JProlContext}, creating and initializing it on first use for this thread.
+   *
+   * @return context for the current thread
    */
   public JProlContext findOrMakeJProlContext() {
     this.assertNotDisposed();
@@ -159,6 +163,8 @@ public class JProlScriptEngineContext
 
   /**
    * Knowledge base of the current thread's {@link JProlContext} (created if absent).
+   *
+   * @return knowledge base of the current thread's context
    */
   public KnowledgeBase getKnowledgeBase() {
     this.assertNotDisposed();

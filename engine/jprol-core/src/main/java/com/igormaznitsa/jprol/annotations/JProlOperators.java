@@ -27,5 +27,10 @@ import java.lang.annotation.Target;
 @Target(value = ElementType.TYPE)
 @Retention(value = RetentionPolicy.RUNTIME)
 public @interface JProlOperators {
+  /**
+   * Operator declarations collected on the annotated type.
+   *
+   * @return the result
+   */
   JProlOperator[] value() default {};
 }

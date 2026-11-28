@@ -122,13 +122,28 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+/**
+ * One Prolog session: libraries, flags, the knowledge base, and the tasks started from it.
+ */
 @SuppressWarnings("this-escape")
 public class JProlContext implements AutoCloseable {
 
+  /**
+   * Major component of the version reported by {@code version_data}.
+   */
   public static final int VERSION_MAJOR = 3;
+  /**
+   * Minor component of the version reported by {@code version_data}.
+   */
   public static final int VERSION_MINOR = 1;
+  /**
+   * Patch component of the version reported by {@code version_data}.
+   */
   public static final int VERSION_PATCH = 1;
 
+  /**
+   * Functor of a query read from consulted text.
+   */
   protected static final String QUERY = "?-";
   private static final AtomicLong TASK_COUNTER = new AtomicLong();
   private static final JProlBootstrapLibrary BOOTSTRAP_LIBRARY = new JProlBootstrapLibrary();
@@ -444,6 +459,11 @@ public class JProlContext implements AutoCloseable {
     return set;
   }
 
+  /**
+   * Get the max prove stack depth of this context.
+   *
+   * @return the max prove stack depth of this context
+   */
   public int getMaxProveStackDepth() {
     return this.maxProveStackDepth;
   }
@@ -622,38 +642,85 @@ public class JProlContext implements AutoCloseable {
     return false;
   }
 
+  /**
+   * Whether this context is share knowledge base with async tasks.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isShareKnowledgeBaseWithAsyncTasks() {
     return this.shareKnowledgeBaseWithAsyncTasks;
   }
 
+  /**
+   * Whether this context is root context.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isRootContext() {
     return this.parentContext == null;
   }
 
+  /**
+   * Get the parent context of this context.
+   *
+   * @return the parent context of this context
+   */
   public JProlContext getParentContext() {
     return this.parentContext;
   }
 
+  /**
+   * Get the current folder of this context.
+   *
+   * @return the current folder of this context
+   */
   public File getCurrentFolder() {
     return this.currentFolder;
   }
 
+  /**
+   * Whether this context is verify.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isVerify() {
     return this.verify;
   }
 
+  /**
+   * Get the undefined predicate behavior of this context.
+   *
+   * @return the undefined predicate behavior of this context
+   */
   public UndefinedPredicateBehavior getUndefinedPredicateBehavior() {
     return this.undefinedPredicateBehaviour;
   }
 
+  /**
+   * Whether this context is trace.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isTrace() {
     return this.trace;
   }
 
+  /**
+   * Get the system flag of this context.
+   *
+   * @param flag the flag
+   * @return the system flag of this context
+   */
   public Term getSystemFlag(final JProlSystemFlag flag) {
     return this.systemFlags.getOrDefault(flag, flag.getDefaultValue());
   }
 
+  /**
+   * Set the system flag of this context.
+   *
+   * @param flag the flag
+   * @param term term to check or store
+   */
   public void setSystemFlag(final JProlSystemFlag flag, final Term term) {
     this.assertNotDisposed();
     if (flag.isReadOnly()) {
@@ -686,28 +753,58 @@ public class JProlContext implements AutoCloseable {
         );
   }
 
+  /**
+   * Registers a listener and returns this context.
+   *
+   * @param listener listener to register or drop
+   * @return the result
+   */
   public JProlContext addContextListener(final JProlContextListener listener) {
     this.assertNotDisposed();
     this.contextListeners.add(listener);
     return this;
   }
 
+  /**
+   * Unregisters a listener and returns this context.
+   *
+   * @param listener listener to register or drop
+   * @return the result
+   */
   public JProlContext removeContextListener(final JProlContextListener listener) {
     this.contextListeners.remove(listener);
     return this;
   }
 
+  /**
+   * Registers a provider of named readers and writers and returns this context.
+   *
+   * @param provider provider of named readers and writers
+   * @return the result
+   */
   public JProlContext addIoResourceProvider(final IoResourceProvider provider) {
     this.assertNotDisposed();
     this.ioProviders.add(provider);
     return this;
   }
 
+  /**
+   * Unregisters an I/O provider and returns this context.
+   *
+   * @param provider provider of named readers and writers
+   * @return the result
+   */
   public JProlContext removeIoResourceProvider(final IoResourceProvider provider) {
     this.ioProviders.remove(provider);
     return this;
   }
 
+  /**
+   * Reader opened for the named resource, or empty when none is open.
+   *
+   * @param readerId resource name
+   * @return the value when present, otherwise empty
+   */
   public Optional<Reader> findResourceReader(final String readerId) {
     this.assertNotDisposed();
     return this.ioProviders.stream()
@@ -716,6 +813,13 @@ public class JProlContext implements AutoCloseable {
         .findFirst();
   }
 
+  /**
+   * Writer opened for the named resource, or empty when none is open.
+   *
+   * @param writerId resource name
+   * @param append   when true, writing continues at the end of the resource
+   * @return the value when present, otherwise empty
+   */
   public Optional<Writer> findResourceWriter(final String writerId, final boolean append) {
     this.assertNotDisposed();
     return this.ioProviders.stream()
@@ -724,6 +828,11 @@ public class JProlContext implements AutoCloseable {
         .findFirst();
   }
 
+  /**
+   * Get the name of this context.
+   *
+   * @return the name of this context
+   */
   public String getName() {
     return this.contextId;
   }
@@ -734,6 +843,11 @@ public class JProlContext implements AutoCloseable {
     }
   }
 
+  /**
+   * Get the current async task number of this context.
+   *
+   * @return the current async task number of this context
+   */
   public int getCurrentAsyncTaskNumber() {
     final AsyncCoordinator coord = this.asyncCoordinator.get();
     return coord == null ? 0 : coord.tasks.size();
@@ -969,6 +1083,11 @@ public class JProlContext implements AutoCloseable {
     }
   }
 
+  /**
+   * Get the async task executor service of this context.
+   *
+   * @return the async task executor service of this context
+   */
   public ExecutorService getAsyncTaskExecutorService() {
     this.assertNotDisposed();
     return this.asyncTaskExecutorService;
@@ -984,6 +1103,12 @@ public class JProlContext implements AutoCloseable {
     return map == null ? Optional.empty() : Optional.ofNullable(map.get(lockerId));
   }
 
+  /**
+   * Acquires the named reentrant lock, waiting while another thread owns it.
+   *
+   * @param lockId name of the reentrant lock
+   * @throws InterruptedException when the calling thread is interrupted while waiting
+   */
   public void lockFor(final String lockId) throws InterruptedException {
     this.assertNotDisposed();
     try {
@@ -997,6 +1122,12 @@ public class JProlContext implements AutoCloseable {
     }
   }
 
+  /**
+   * Acquires the named lock when this thread can do so without waiting.
+   *
+   * @param lockId name of the reentrant lock
+   * @return {@code true} when the call succeeds
+   */
   public boolean tryLockFor(final String lockId) {
     this.assertNotDisposed();
     return this.findLockerForId(lockId, true)
@@ -1005,6 +1136,11 @@ public class JProlContext implements AutoCloseable {
         .tryAcquire();
   }
 
+  /**
+   * Releases one acquisition of the named lock held by this thread.
+   *
+   * @param lockId name of the reentrant lock
+   */
   public void unlockFor(final String lockId) {
     this.findLockerForId(lockId, false)
         .orElseThrow(
@@ -1163,10 +1299,21 @@ public class JProlContext implements AutoCloseable {
     return buffer.toString();
   }
 
+  /**
+   * Get the knowledge base of this context.
+   *
+   * @return the knowledge base of this context
+   */
   public KnowledgeBase getKnowledgeBase() {
     return this.knowledgeBase;
   }
 
+  /**
+   * Unregisters a library and reports whether it was present.
+   *
+   * @param library library to register or drop
+   * @return {@code true} when the call succeeds
+   */
   public boolean removeLibrary(final AbstractJProlLibrary library) {
     this.assertNotDisposed();
 
@@ -1181,6 +1328,12 @@ public class JProlContext implements AutoCloseable {
     return result;
   }
 
+  /**
+   * Processor that will run the goal, or the null invoker when the goal is unknown.
+   *
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   public PredicateInvoker findProcessor(final TermStruct predicate) {
     final LibraryLookupSnapshot snap = this.librarySnapshot;
     if (!snap.hasCustomProcessorHook) {
@@ -1195,6 +1348,12 @@ public class JProlContext implements AutoCloseable {
     return NULL_INVOKER;
   }
 
+  /**
+   * Whether this context is zero arity predicate for name.
+   *
+   * @param name name to resolve
+   * @return {@code true} when the condition holds
+   */
   public boolean hasZeroArityPredicateForName(final String name) {
     final LibraryLookupSnapshot snap = this.librarySnapshot;
     if (!snap.hasCustomZeroArityHook) {
@@ -1208,41 +1367,89 @@ public class JProlContext implements AutoCloseable {
     return false;
   }
 
+  /**
+   * Library clauses registered for the predicate indicator.
+   *
+   * @param predicateIndicator predicate indicator term
+   * @return the result
+   */
   public List<TermStruct> findAllForPredicateIndicatorInLibs(final Term predicateIndicator) {
     return this.libraries.stream()
         .flatMap(lib -> lib.findAllForPredicateIndicator(predicateIndicator).stream())
         .collect(toList());
   }
 
+  /**
+   * Library processors registered for the signature, in library order.
+   *
+   * @param signature predicate indicator in {@code name/arity} form
+   * @return the result
+   */
   public List<PredicateInvoker> findAllPredicateInvokersForSignature(final String signature) {
     return this.libraries.stream()
         .flatMap(lib -> lib.findAllPredicateInvokersForSignature(signature).stream())
         .collect(toList());
   }
 
+  /**
+   * Whether this context is predicate at library for signature.
+   *
+   * @param signature predicate indicator in {@code name/arity} form
+   * @return {@code true} when the condition holds
+   */
   public boolean hasPredicateAtLibraryForSignature(final String signature) {
     return this.librarySnapshot.staticSignatures.contains(signature);
   }
 
+  /**
+   * Whether this context is system operator.
+   *
+   * @param name name to resolve
+   * @return {@code true} when the condition holds
+   */
   public boolean isSystemOperator(final String name) {
     return this.librarySnapshot.systemOperators.containsKey(name);
   }
 
+  /**
+   * Operator registered under that name in a library or the knowledge base.
+   *
+   * @param name name to resolve
+   * @return the result
+   */
   public TermOperatorContainer findSystemOperatorForName(final String name) {
     return this.librarySnapshot.systemOperators.get(name);
   }
 
+  /**
+   * Operator with this name and associativity, or null when none is registered.
+   *
+   * @param name name to resolve
+   * @param associativity the associativity
+   * @return the result
+   */
   public TermOperator findSystemOperatorForNameAndAssociativity(final String name,
                                                                 final OpAssoc associativity) {
     final TermOperatorContainer container = this.librarySnapshot.systemOperators.get(name);
     return container == null ? null : container.getForExactType(associativity);
   }
 
+  /**
+   * Libraries of this context, in priority order.
+   *
+   * @return the result
+   */
   public Iterator<AbstractJProlLibrary> makeLibraryIterator() {
     this.assertNotDisposed();
     return this.libraries.iterator();
   }
 
+  /**
+   * Whether this context is system operator starts with.
+   *
+   * @param str the str
+   * @return {@code true} when the condition holds
+   */
   public boolean hasSystemOperatorStartsWith(final String str) {
     return this.librarySnapshot.systemOperatorPrefixes.contains(str);
   }
@@ -1273,6 +1480,9 @@ public class JProlContext implements AutoCloseable {
     }
   }
 
+  /**
+   * Cancels tasks started from this context.
+   */
   public void cancelAllAsyncTasks() {
     this.assertNotDisposed();
     final AsyncCoordinator coord = this.asyncCoordinator.get();
@@ -1281,10 +1491,20 @@ public class JProlContext implements AutoCloseable {
     }
   }
 
+  /**
+   * Releases this context. When {@code disposeExecutor} is true, also shuts down the task
+   * executor.
+   */
   public void dispose() {
     this.dispose(false);
   }
 
+  /**
+   * Releases this context. When {@code disposeExecutor} is true, also shuts down the task
+   * executor.
+   *
+   * @param disposeExecutor when true, also shuts down the task executor
+   */
   public void dispose(final boolean disposeExecutor) {
     if (this.disposed.compareAndSet(false, true)) {
       try {
@@ -1398,10 +1618,20 @@ public class JProlContext implements AutoCloseable {
     }
   }
 
+  /**
+   * Whether this context is disposed.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isDisposed() {
     return this.disposed.get();
   }
 
+  /**
+   * Registers a trigger for a predicate indicator.
+   *
+   * @param trigger the trigger
+   */
   public void addTrigger(final JProlContextTrigger trigger) {
     this.assertNotDisposed();
     trigger.getSignatures().forEach((signature, types) -> {
@@ -1416,6 +1646,11 @@ public class JProlContext implements AutoCloseable {
     });
   }
 
+  /**
+   * Unregisters the trigger for the signature and reports whether one was present.
+   *
+   * @param trigger the trigger
+   */
   public void removeTrigger(final JProlContextTrigger trigger) {
     this.assertNotDisposed();
     if (this.triggers.isEmpty()) {
@@ -1425,11 +1660,24 @@ public class JProlContext implements AutoCloseable {
         .forEach(map -> map.values().forEach(x -> x.removeIf(next -> next == trigger)));
   }
 
+  /**
+   * Unregisters the trigger for the signature and reports whether one was present.
+   *
+   * @param signature predicate indicator in {@code name/arity} form
+   * @return {@code true} when the call succeeds
+   */
   public boolean removeTrigger(final String signature) {
     this.assertNotDisposed();
     return this.triggers.remove(signature) != null;
   }
 
+  /**
+   * Whether this context is trigger.
+   *
+   * @param signature predicate indicator in {@code name/arity} form
+   * @param triggerType the trigger type
+   * @return {@code true} when the condition holds
+   */
   public boolean hasTrigger(final String signature,
                             final JProlTriggerType triggerType) {
     this.assertNotDisposed();
@@ -1437,6 +1685,13 @@ public class JProlContext implements AutoCloseable {
     return map != null && map.containsKey(triggerType);
   }
 
+  /**
+   * Reports a call to a predicate that no library and no dynamic clause defines.
+   *
+   * @param choicePoint choice point proving this goal
+   * @param signature predicate indicator in {@code name/arity} form
+   * @param term term to check or store
+   */
   public void notifyAboutUndefinedPredicate(final JProlChoicePoint choicePoint,
                                             final String signature, final Term term) {
     this.assertNotDisposed();
@@ -1461,6 +1716,13 @@ public class JProlContext implements AutoCloseable {
     }
   }
 
+  /**
+   * Notifies triggers registered for the signature.
+   *
+   * @param signature predicate indicator in {@code name/arity} form
+   * @param struct the struct
+   * @param triggerType the trigger type
+   */
   public void notifyTriggersForSignature(final String signature,
                                          final Term struct,
                                          final JProlTriggerType triggerType) {
@@ -1496,12 +1758,23 @@ public class JProlContext implements AutoCloseable {
     this.consult(reader, null);
   }
 
+  /**
+   * Predicate indicators recorded as dynamic.
+   *
+   * @return the result
+   */
   public Set<String> findDynamicSignatures() {
     this.assertNotDisposed();
     final Set<String> set = this.dynamicSignatures.get();
     return set == null ? new LazySet<>() : new LazySet<>(set);
   }
 
+  /**
+   * Records predicate indicators that {@code asserta/1} and {@code assertz/1} may modify.
+   *
+   * @param signatures predicate indicators to record as dynamic
+   * @param sourcePosition source position stored on the created term
+   */
   public void addDynamicSignatures(final Set<String> signatures,
                                    final SourcePosition sourcePosition) {
     this.assertNotDisposed();
@@ -1518,6 +1791,13 @@ public class JProlContext implements AutoCloseable {
     }
   }
 
+  /**
+   * Rejects a signature that a loaded library already defines, unless library conflicts are
+   * allowed.
+   *
+   * @param signature predicate indicator in {@code name/arity} form
+   * @param sourcePosition source position stored on the created term
+   */
   protected void assertSignatureNotStaticallyPresented(final String signature,
                                                        final SourcePosition sourcePosition) {
     if (!this.allowLibrarySignatureConflict && this.hasPredicateAtLibraryForSignature(signature)) {
@@ -1533,6 +1813,9 @@ public class JProlContext implements AutoCloseable {
     }
   }
 
+  /**
+   * Forgets the predicate indicators recorded as dynamic.
+   */
   public void clearDynamicSignatures() {
     this.assertNotDisposed();
     final Set<String> set = this.dynamicSignatures.get();
@@ -1541,6 +1824,12 @@ public class JProlContext implements AutoCloseable {
     }
   }
 
+  /**
+   * Whether this context is dynamic signature.
+   *
+   * @param termSignature the term signature
+   * @return {@code true} when the condition holds
+   */
   public boolean isDynamicSignature(final String termSignature) {
     final Set<String> set = this.dynamicSignatures.get();
     return set != null && set.contains(termSignature);
@@ -1587,6 +1876,12 @@ public class JProlContext implements AutoCloseable {
         newAtom(signature, term.getSourcePosition()));
   }
 
+  /**
+   * Asserts the clause so it is tried before the clauses already stored.
+   *
+   * @param term term to check or store
+   * @return {@code true} when the call succeeds
+   */
   public boolean assertA(final Term term) {
     return this.doClauseInKnowledgeBase(term,
         false,
@@ -1597,6 +1892,12 @@ public class JProlContext implements AutoCloseable {
         false);
   }
 
+  /**
+   * Asserts the clause so it is tried after the clauses already stored.
+   *
+   * @param term term to check or store
+   * @return {@code true} when the call succeeds
+   */
   public boolean assertZ(final Term term) {
     return this.doClauseInKnowledgeBase(term,
         false,
@@ -1607,12 +1908,24 @@ public class JProlContext implements AutoCloseable {
         false);
   }
 
+  /**
+   * Retracts every dynamic clause that matches the term.
+   *
+   * @param term term to check or store
+   * @return {@code true} when the call succeeds
+   */
   public boolean retractAll(final Term term) {
     return this.doClauseInKnowledgeBase(term,
         false,
         (signature, struct) -> this.knowledgeBase.retractAll(this, struct), true);
   }
 
+  /**
+   * Removes every clause of the dynamic predicate named by the indicator.
+   *
+   * @param term term to check or store
+   * @return {@code true} when the call succeeds
+   */
   public boolean abolish(final Term term) {
     final Term indicator = term.tryGround();
     ProlAssertions.assertIndicator(indicator);
@@ -1621,12 +1934,24 @@ public class JProlContext implements AutoCloseable {
         (signature, struct) -> this.knowledgeBase.abolish(this, signature), false);
   }
 
+  /**
+   * Retracts the first dynamic clause that matches the term.
+   *
+   * @param term term to check or store
+   * @return {@code true} when the call succeeds
+   */
   public boolean retractA(final Term term) {
     return this.doClauseInKnowledgeBase(term,
         false,
         (signature, struct) -> this.knowledgeBase.retractA(this, struct), false);
   }
 
+  /**
+   * Cursor that retracts matching dynamic clauses one by one.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public RetractCursor openRetract(final Term term) {
     final TermStruct clause = this.requireDynamicClause(term);
     return this.knowledgeBase.openRetract(this, clause);
@@ -1653,20 +1978,46 @@ public class JProlContext implements AutoCloseable {
         newAtom(signature, term.getSourcePosition()));
   }
 
+  /**
+   * Retracts the last dynamic clause that matches the term.
+   *
+   * @param term term to check or store
+   * @return {@code true} when the call succeeds
+   */
   public boolean retractZ(final Term term) {
     return this.doClauseInKnowledgeBase(term,
         false,
         (signature, struct) -> this.knowledgeBase.retractZ(this, struct), false);
   }
 
+  /**
+   * Reads Prolog clauses and directives into this context.
+   *
+   * @param script Prolog source text
+   * @param queryInteractor handler for {@code ?-} directives, or {@code null} to ignore them
+   */
   public void consult(final String script, final QueryInteractor queryInteractor) {
     this.consult(new StringReader(script), queryInteractor);
   }
 
+  /**
+   * Reads Prolog clauses and directives into this context.
+   *
+   * @param source Prolog source
+   * @param queryInteractor handler for {@code ?-} directives, or {@code null} to ignore them
+   */
   public void consult(final Reader source, final QueryInteractor queryInteractor) {
     this.consult(source, queryInteractor, true);
   }
 
+  /**
+   * Reads Prolog clauses and directives into this context.
+   *
+   * @param source Prolog source
+   * @param queryInteractor handler for {@code ?-} directives, or {@code null} to ignore them
+   * @param checkLibraryConflicts when true, a clause that clashes with a library predicate is
+   *     rejected
+   */
   protected void consult(
       final Reader source,
       final QueryInteractor queryInteractor,
@@ -1859,6 +2210,11 @@ public class JProlContext implements AutoCloseable {
     );
   }
 
+  /**
+   * Parser context that resolves operators from this engine context.
+   *
+   * @return the result
+   */
   public ParserContext makeParserContext() {
     return this.parserContext;
   }

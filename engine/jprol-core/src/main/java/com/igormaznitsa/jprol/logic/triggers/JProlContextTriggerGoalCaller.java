@@ -33,6 +33,11 @@ public class JProlContextTriggerGoalCaller extends AbstractJProlContextTrigger {
 
   private final PreparedGoal goal;
 
+  /**
+   * Calls {@code goal} when the trigger fires.
+   *
+   * @param goal choice point proving this goal
+   */
   public JProlContextTriggerGoalCaller(final Term goal) {
     super();
     this.goal = new PreparedGoal(goal);

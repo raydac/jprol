@@ -22,7 +22,16 @@ package com.igormaznitsa.jprol.logic.triggers;
  * @author Igor Maznitsa (igor.maznitsa@igormaznitsa.com)
  */
 public enum JProlTriggerType {
+  /**
+   * A clause was asserted.
+   */
   TRIGGER_ASSERT,
+  /**
+   * A clause was retracted.
+   */
   TRIGGER_RETRACT,
+  /**
+   * A predicate was abolished.
+   */
   TRIGGER_ABOLISH
 }

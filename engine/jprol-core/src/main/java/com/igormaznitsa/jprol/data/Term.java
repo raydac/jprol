@@ -44,6 +44,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+/**
+ * A Prolog term. Atoms, numbers, variables, lists, and structures are terms.
+ */
 public class Term {
 
   private final String text;
@@ -92,6 +95,13 @@ public class Term {
     return context.findPayload(this);
   }
 
+  /**
+   * Stores an object on this term for one context and returns this term.
+   *
+   * @param context engine context for the call
+   * @param value   stored value
+   * @return the result
+   */
   public Term setPayload(final JProlContext context, final Object value) {
     if (context != null) {
       context.setPayload(this, value);
@@ -122,22 +132,47 @@ public class Term {
     return this.sourcePosition;
   }
 
+  /**
+   * Operator precedence used when this term is printed, or zero when it is not an operator.
+   *
+   * @return the result
+   */
   public int getPrecedence() {
     return 0;
   }
 
+  /**
+   * Characters of this term's name or numeric image.
+   *
+   * @return the result
+   */
   public String getText() {
     return this.text;
   }
 
+  /**
+   * Kind of this term.
+   *
+   * @return the result
+   */
   public TermType getTermType() {
     return ATOM;
   }
 
+  /**
+   * Named variables found inside this term, keyed by their name. The default is an empty map.
+   *
+   * @return the result
+   */
   public Map<String, TermVar> findAllNamedVariables() {
     return Collections.emptyMap();
   }
 
+  /**
+   * Ground values of named variables found inside this term. The default is an empty map.
+   *
+   * @return the result
+   */
   public Map<String, Term> findAllNamedVariableValues() {
     return Collections.emptyMap();
   }
@@ -171,6 +206,13 @@ public class Term {
     return (T) this;
   }
 
+  /**
+   * Ground value of this term, or {@code defaultValue} when it is still unbound.
+   *
+   * @param <T> type parameter
+   * @param defaultValue value returned when this term is unbound
+   * @return the result
+   */
   @SuppressWarnings("unchecked")
   public <T extends Term> T tryGroundOrDefault(final T defaultValue) {
     return (T) this;
@@ -198,6 +240,11 @@ public class Term {
     return Stream.empty();
   }
 
+  /**
+   * Text of this term as it would appear in consulted source.
+   *
+   * @return the result
+   */
   public String toSrcString() {
     return '\'' + escapeSrc(getText()) + '\'';
   }
@@ -212,14 +259,29 @@ public class Term {
     return this.text.hashCode();
   }
 
+  /**
+   * Numeric value of this term.
+   *
+   * @return the result
+   */
   public Number toNumber() {
     throw new ProlTypeErrorException("numeric", "NonNumeric term", this);
   }
 
+  /**
+   * Predicate indicator of this term, such as {@code foo/2}.
+   *
+   * @return the result
+   */
   public String getSignature() {
     return this.getText() + "/0";
   }
 
+  /**
+   * Text written for this term by {@code write/1}.
+   *
+   * @return the result
+   */
   public String forWrite() {
     return this.getText();
   }
@@ -336,6 +398,11 @@ public class Term {
   protected void arrangeVariableValues(final Map<String, TermVar> variables) {
   }
 
+  /**
+   * Makes identically named variables in the two terms the same variable.
+   *
+   * @param termTwo other term whose named variables are aligned with this term
+   */
   public final void arrangeVariablesWith(final Term termTwo) {
     if (this.canContainVariables() && termTwo.canContainVariables()) {
       final Map<String, TermVar> variables = new LazyMap<>();
@@ -344,6 +411,11 @@ public class Term {
     }
   }
 
+  /**
+   * Number of characters in {@link #getText()}.
+   *
+   * @return the result
+   */
   public int getTextLength() {
     return this.getText().length();
   }

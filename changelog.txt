@@ -1,4 +1,5 @@
-4.0.1-SNAPSHOT
+4.0.1 (28-nov-2026)
+    - the JSR 223 engine reports the project version
     - faster proving, solution collection (`findall/3`, `bagof/3`, `setof/3`), and smaller memory footprint per context and choice point
     - `asserta/1` and `assertz/1` keep asserted variable values across caller backtracking
     - copied and `async/1`/`fork/1` contexts preserve library override priority order and interrupt cancelled tasks promptly

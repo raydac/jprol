@@ -1,3 +1,6 @@
+/**
+ * javax.script engine that proves Prolog programs.
+ */
 open module igormaznitsa.jprol.jsr223 {
 
   exports com.igormaznitsa.jprol.jsr223;

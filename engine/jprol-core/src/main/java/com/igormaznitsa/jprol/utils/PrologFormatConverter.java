@@ -20,6 +20,9 @@ import java.util.List;
  */
 public final class PrologFormatConverter {
 
+  private PrologFormatConverter() {
+  }
+
   /**
    * Converts a Prolog format string to Java String.format compatible string.
    *

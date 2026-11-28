@@ -24,18 +24,37 @@ package com.igormaznitsa.jprol.exceptions;
  */
 public class ProlCriticalError extends Error {
 
+  /**
+   * Creates a new ProlCriticalError.
+   *
+   * @param cause underlying failure
+   */
   public ProlCriticalError(final Throwable cause) {
     super(cause);
   }
 
+  /**
+   * Creates a new ProlCriticalError.
+   *
+   * @param message detail shown with the failure
+   * @param cause   underlying failure
+   */
   public ProlCriticalError(final String message, final Throwable cause) {
     super(message, cause);
   }
 
+  /**
+   * Creates a new ProlCriticalError.
+   *
+   * @param message detail shown with the failure
+   */
   public ProlCriticalError(final String message) {
     super(message);
   }
 
+  /**
+   * Creates a new ProlCriticalError.
+   */
   public ProlCriticalError() {
     super();
   }

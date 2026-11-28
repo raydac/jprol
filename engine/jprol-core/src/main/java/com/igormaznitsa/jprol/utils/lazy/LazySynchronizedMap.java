@@ -27,10 +27,18 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
   private final ReentrantLock locker = new ReentrantLock();
   private volatile Map<K, V> map;
 
+  /**
+   * Creates a new LazySynchronizedMap.
+   */
   public LazySynchronizedMap() {
     this(HashMap::new);
   }
 
+  /**
+   * Creates a new LazySynchronizedMap.
+   *
+   * @param supplier factory used the first time the value is needed
+   */
   public LazySynchronizedMap(final Supplier<Map<K, V>> supplier) {
     this.supplier = supplier;
   }
@@ -344,10 +352,21 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
     }
   }
 
+  /**
+   * Whether this object is instantiated.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isInstantiated() {
     return this.map != null;
   }
 
+  /**
+   * Get the map of this object.
+   *
+   * @param forceSupply when true, creates the value when it does not exist yet
+   * @return the map of this object
+   */
   public Map<K, V> getMap(final boolean forceSupply) {
     if (!forceSupply && this.map == null) {
       return Map.of();

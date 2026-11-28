@@ -25,6 +25,9 @@ import com.igormaznitsa.jprol.utils.CloseableIterator;
 import java.util.List;
 import java.util.NoSuchElementException;
 
+/**
+ * Walks clauses stored for one predicate in an in-memory knowledge base.
+ */
 public final class InMemoryClauseIterator implements CloseableIterator<TermStruct> {
 
   static final InMemoryClauseIterator EMPTY_CLAUSE_ITERATOR = new InMemoryClauseIterator();
@@ -55,6 +58,13 @@ public final class InMemoryClauseIterator implements CloseableIterator<TermStruc
     this.next = null;
   }
 
+  /**
+   * Creates a new InMemoryClauseIterator.
+   *
+   * @param type   associativity to drop
+   * @param list   list to walk
+   * @param search the search
+   */
   public InMemoryClauseIterator(
       final IteratorType type,
       final List<InMemoryItem> list,
@@ -63,6 +73,13 @@ public final class InMemoryClauseIterator implements CloseableIterator<TermStruc
     this(type, list.toArray(FirstArgIndex.EMPTY_ITEMS), null, search);
   }
 
+  /**
+   * Creates a new InMemoryClauseIterator.
+   *
+   * @param type associativity to drop
+   * @param list list to walk
+   * @param search the search
+   */
   public InMemoryClauseIterator(
       final IteratorType type,
       final List<InMemoryItem> list,
@@ -176,6 +193,12 @@ public final class InMemoryClauseIterator implements CloseableIterator<TermStruc
     return this.next != null;
   }
 
+  /**
+   * Head used to select clauses, or {@code null} when every clause of the predicate is
+   * visited.
+   *
+   * @return the result
+   */
   public Term getTemplate() {
     return this.search;
   }

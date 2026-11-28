@@ -46,15 +46,28 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Built-ins that read and write the current input and output.
+ */
 @SuppressWarnings({"EmptyMethod", "unused", "checkstyle:AbbreviationAsWordInName"})
 public class JProlIoLibrary extends AbstractJProlLibrary {
 
+  /**
+   * Name of the stream selected by {@code see/1} or {@code tell/1} when the caller did not
+   * pass one.
+   */
   public static final String CURRENT_STREAM_ID = "#current#";
+  /**
+   * Atom {@code end_of_file} returned when input is exhausted.
+   */
   public static final Term END_OF_FILE = newAtom("end_of_file");
 
   private static final String WRITERS_MAP = "_io_writers_map_";
   private static final String READERS_MAP = "_io_readers_map_";
 
+  /**
+   * Creates a new JProlIoLibrary.
+   */
   public JProlIoLibrary() {
     super("jprol-io-lib");
   }
@@ -119,6 +132,13 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Take an atom as URI of resource, or a list contains resource URIs and load all them as
+   * Prolog sources. Allowed schemes 'file:', 'resource:', 'classpath' ({@code consult/1}).
+   *
+   * @param goal      choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "consult/1", validate = {"+atom",
       "+list"}, guarded = true, reference = "Take an atom as URI of resource, or a list contains resource URIs and load all them as Prolog sources. Allowed schemes 'file:', 'resource:', 'classpath'")
   public void predicateCONSULT(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -236,6 +256,12 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     return this.findContextObject(context, READERS_MAP, id -> new ConcurrentHashMap<>());
   }
 
+  /**
+   * Write a char for its code into the current output stream ({@code put/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(guarded = true, determined = true, signature = "put/1", validate = "+number", reference = "Write a char for its code into the current output stream.")
   public final void predicatePUT(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
@@ -250,6 +276,13 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Read next non-blank char code from the current input stream ({@code get/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(guarded = true, determined = true, signature = "get/1", validate = "?number", reference = "Read next non-blank char code from the current input stream.")
   public final boolean predicateGET(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
@@ -279,6 +312,13 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }).orElseThrow(() -> new ProlPermissionErrorException("read", "text_input", predicate));
   }
 
+  /**
+   * Print the message to the standard output stream ({@code format/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(
       signature = "format/1",
       synonyms = {"format/2", "format/3"},
@@ -328,6 +368,13 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }).orElseThrow(() -> new ProlPermissionErrorException("format", "text_output", predicate));
   }
 
+  /**
+   * Read next char code from the current input stream ({@code get0/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(guarded = true, determined = true, signature = "get0/1", validate = "?number", reference = "Read next char code from the current input stream.")
   public final boolean predicateGET0(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
@@ -345,6 +392,13 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }).orElseThrow(() -> new ProlPermissionErrorException("read", "text_input", predicate));
   }
 
+  /**
+   * Read the next Prolog term from the current input stream ({@code read/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(guarded = true, determined = true, signature = "read/1", validate = "-term",
       reference = "Read  the next Prolog term from the current input stream.")
   public final boolean predicateRead(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -370,6 +424,13 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Read line of chars from input as atom ({@code read_line_to_string/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(guarded = true, determined = true, signature = "read_line_to_string/2", validate = "-term,?string", reference = "Read line of chars from input as atom.")
   public final boolean predicateReadLineToString(final JProlChoicePoint goal,
                                                  final TermStruct predicate) {
@@ -426,6 +487,13 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }).orElseThrow(() -> new ProlPermissionErrorException("read", "text_input", goal));
   }
 
+  /**
+   * Close the current input stream ({@code seen/0}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "seen/0", reference = "Close the current input stream.")
   public final boolean predicateSEEN(final JProlChoicePoint goal, final TermStruct predicate) {
     return findCurrentInput(goal.getContext(), predicate).map(reader -> {
@@ -439,6 +507,12 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
   }
 
 
+  /**
+   * Open source for reading and make it the current input ({@code see/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(guarded = true, determined = true, signature = "see/1", validate = "+atom", reference = "Open source for reading and make it the current input")
   public final void predicateSEE(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
@@ -460,6 +534,12 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Open SrcDest for writing and make it the current output ({@code tell/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(guarded = true, determined = true, signature = "tell/1", validate = "+atom", reference = "Open SrcDest for writing and make it the current output")
   public final void predicateTELL(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGroundOrDefault(null);
@@ -481,6 +561,13 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Write a term into the current output stream ({@code write/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(guarded = true, determined = true, signature = "write/1", validate = "?term", reference = "Write a term into the current output stream.")
   public final boolean predicateWrite(final JProlChoicePoint goal, final TermStruct predicate) {
     return findCurrentOutput(goal.getContext(), predicate).map(writer -> {
@@ -493,6 +580,13 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }).orElseThrow(() -> new ProlPermissionErrorException("write", "text_output", predicate));
   }
 
+  /**
+   * Write a term and next line into the current output stream ({@code writeln/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(guarded = true, determined = true, signature = "writeln/1", validate = "?term", reference = "Write a term and next line into the current output stream.")
   public final boolean predicateWriteln(final JProlChoicePoint goal, final TermStruct predicate) {
     return findCurrentOutput(goal.getContext(), predicate).map(writer -> {
@@ -506,6 +600,13 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }).orElseThrow(() -> new ProlPermissionErrorException("writeln", "text_output", predicate));
   }
 
+  /**
+   * Return the current input stream name ({@code seeing/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(guarded = true, determined = true, signature = "seeing/1", synonyms = "current_input/1", validate = "?term", reference = "Return the current input stream name.")
   public final boolean predicateSEEING(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
@@ -514,6 +615,13 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     return arg.unifyWith(result);
   }
 
+  /**
+   * Return the current output stream name ({@code telling/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(guarded = true, determined = true, signature = "telling/1", synonyms = "current_output/1", validate = "?term", reference = "Return the current output stream name.")
   public final boolean predicateTELLING(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
@@ -522,6 +630,13 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     return arg.unifyWith(result);
   }
 
+  /**
+   * Close the current output stream ({@code told/0}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(guarded = true, determined = true, signature = "told/0", reference = "Close the current output stream.")
   public final boolean predicateTOLD(final JProlChoicePoint goal, final TermStruct predicate) {
     return this.findCurrentOutput(goal.getContext(), predicate).map(writer -> {
@@ -534,6 +649,13 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }).orElseThrow(() -> new ProlPermissionErrorException("close", "text_stream", predicate));
   }
 
+  /**
+   * Out the next line char symbol into current output stream ({@code nl/0}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(guarded = true, determined = true, signature = "nl/0", reference = "Out the next line char symbol into current output stream")
   public final boolean predicateNL(final JProlChoicePoint goal, final TermStruct predicate) {
     return this.findCurrentOutput(goal.getContext(), predicate).map(writer -> {
@@ -546,6 +668,14 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }).orElseThrow(() -> new ProlPermissionErrorException("write", "text_stream", predicate));
   }
 
+  /**
+   * Execute Goal just but print used time, It supports choice point (!) for inside goal
+   * ({@code time/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(guarded = true, signature = "time/1", validate = "+callable", reference = "Execute  Goal just but  print used time, It supports choice point (!) for inside goal.")
   public boolean predicateTime(final JProlChoicePoint goal, final TermStruct predicate) {
     final long time = System.nanoTime();
@@ -568,6 +698,14 @@ public class JProlIoLibrary extends AbstractJProlLibrary {
     }).orElseThrow(() -> new ProlPermissionErrorException("write", "text_stream", predicate));
   }
 
+  /**
+   * Out a number of space symbols into current output stream ({@code tab/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   * @throws IOException when the output stream cannot be written
+   */
   @SuppressWarnings("resource")
   @JProlPredicate(guarded = true, determined = true, signature = "tab/1", validate = {
       "+integer"}, reference = "Out a number of space symbols into current output stream")

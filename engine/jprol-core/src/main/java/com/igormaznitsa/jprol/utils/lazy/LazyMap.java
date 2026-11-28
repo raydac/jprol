@@ -22,10 +22,18 @@ public final class LazyMap<K, V> implements Map<K, V> {
   private final Supplier<Map<K, V>> supplier;
   private Map<K, V> map;
 
+  /**
+   * Creates a new LazyMap.
+   */
   public LazyMap() {
     this(HashMap::new);
   }
 
+  /**
+   * Creates a new LazyMap.
+   *
+   * @param supplier factory used the first time the value is needed
+   */
   public LazyMap(final Supplier<Map<K, V>> supplier) {
     this.supplier = supplier;
   }
@@ -174,10 +182,21 @@ public final class LazyMap<K, V> implements Map<K, V> {
     return this.map == null ? Set.of() : this.map.entrySet();
   }
 
+  /**
+   * Whether this object is instantiated.
+   *
+   * @return {@code true} when the condition holds
+   */
   public boolean isInstantiated() {
     return this.map.isEmpty();
   }
 
+  /**
+   * Get the map of this object.
+   *
+   * @param forceSupply when true, creates the value when it does not exist yet
+   * @return the map of this object
+   */
   public Map<K, V> getMap(final boolean forceSupply) {
     if (this.map == null) {
       if (forceSupply) {

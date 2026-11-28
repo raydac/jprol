@@ -90,6 +90,9 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.filechooser.FileFilter;
 
+/**
+ * Built-ins that draw on the pad window and play sound.
+ */
 public final class JProlGfxLibrary extends AbstractJProlLibrary
     implements WindowListener, ActionListener, MouseListener, MouseMotionListener,
     MouseWheelListener {
@@ -122,6 +125,9 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
   private final AtomicInteger lastPlotPointX = new AtomicInteger();
   private final AtomicInteger lastPlotPointY = new AtomicInteger();
 
+  /**
+   * Creates a new JProlGfxLibrary.
+   */
   public JProlGfxLibrary() {
     super("ProlGfxLib");
 
@@ -275,6 +281,12 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     return Terms.newAtom(buffer.toString());
   }
 
+  /**
+   * Make a short sound. It depends on the OS ({@code beep/0}).
+   *
+   * @param goal      choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "beep/0", reference = "Make a short sound. It depends on the OS.")
   public static void predicateBEEP(final JProlChoicePoint goal, final TermStruct predicate) {
     Toolkit.getDefaultToolkit().beep();
@@ -431,6 +443,12 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     }
   }
 
+  /**
+   * Draw a point in the coordinates (X,Y) with the current pen color ({@code dot/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "dot/2", validate = {
       "+number,+number"}, reference = "Draw a point in the coordinates (X,Y) with the current pen color.")
   public void predicateDOT2(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -440,6 +458,12 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     this.drawPoint(termArgX.toNumber().intValue(), termArgY.toNumber().intValue());
   }
 
+  /**
+   * Remove all actions from the action menu ({@code bindaction/0}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "bindaction/0", reference = "Remove all actions from the action menu")
   public void predicateBINDACTION0(final JProlChoicePoint goal, final TermStruct predicate) {
     this.registeredActions.clear();
@@ -460,11 +484,23 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     }
   }
 
+  /**
+   * Remove all registered timers ({@code bindtimer/0}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "bindtimer/0", reference = "Remove all registered timers")
   public void predicateBINDTIMER0(final JProlChoicePoint goal, final TermStruct predicate) {
     safeSwingCall(this::stopAllTimersAndRemoveThem);
   }
 
+  /**
+   * Remove registered timer ({@code bindtimer/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "bindtimer/1", validate = {
       "+term"}, reference = "Remove registered timer")
   public void predicateBINDTIMER1(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -476,6 +512,13 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     }
   }
 
+  /**
+   * Bind a goal to a timer (timerId, delay, action) which can be selected by user ({@code
+   * bindtimer/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "bindtimer/3", validate = {
       "+atom,+integer,+callable"}, reference = "Bind a goal to a timer (timerId, delay, action) which can be selected by user.")
   public void predicateBINDTIMER3(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -509,6 +552,12 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     timer.start();
   }
 
+  /**
+   * List in format [x,y,clicksOrWheel,mouseAction]. Bind mouse actions ({@code bindmouse/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "bindmouse/2",
       validate = "+atom,+callable",
       reference = "List in format [x,y,clicksOrWheel,mouseAction]. Bind mouse actions.")
@@ -534,6 +583,12 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
         new JProlMouseAction((TermStruct) callable, goal.getAssociatedObject(), goal.getContext()));
   }
 
+  /**
+   * Remove a goal bound to an action menu item ({@code bindaction/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "bindaction/1", validate = {
       "+term"}, reference = "Remove a goal bound to an action menu item.")
   public void predicateBINDACTION1(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -558,6 +613,13 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     }
   }
 
+  /**
+   * Bind a goal to an action menu item (menu_item_name, action) which can be selected by user
+   * ({@code bindaction/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "bindaction/2", validate = {
       "+term,+callable"}, reference = "Bind a goal to an action menu item (menu_item_name, action) which can be selected by user.")
   public void predicateBINDACTION2(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -616,6 +678,13 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     });
   }
 
+  /**
+   * Draw a rectangle in the coordinates (X,Y,Width,Height) with the current pen color ({@code
+   * rectangle/4}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "rectangle/4", validate = {
       "+number,+number,+number,+number"}, reference = "Draw a rectangle in the coordinates (X,Y,Width,Height) with the current pen color.")
   public void predicateRECTANGLE(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -635,6 +704,13 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     });
   }
 
+  /**
+   * Fill a rectangle in the coordinates (X,Y,Width,Height) with the current brush color
+   * ({@code fillrectangle/4}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "fillrectangle/4", validate = {
       "+number,+number,+number,+number"}, reference = "Fill a rectangle in the coordinates (X,Y,Width,Height) with the current brush color.")
   public void predicateFILLRECTANGLE(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -655,6 +731,12 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     });
   }
 
+  /**
+   * Draw a line (X1,Y1,X2,Y2) with the current pen color ({@code plot/4}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "plot/4", validate = {
       "+number,+number,+number,+number"}, reference = "Draw a line (X1,Y1,X2,Y2) with the current pen color.")
   public void predicatePLOT(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -677,6 +759,12 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     });
   }
 
+  /**
+   * Draw a line from the last point to (X,Y) with the current pen color ({@code plot/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "plot/2", validate = {
       "+number,+number"}, reference = "Draw a line from the last point to (X,Y) with the current pen color.")
   public void predicatePLOT2(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -694,6 +782,13 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     });
   }
 
+  /**
+   * Draw an oval into a rectangle area with parameters (X,Y,Width,Height) with the current pen
+   * color ({@code oval/4}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "oval/4", validate = {
       "+number,+number,+number,+number"}, reference = "Draw an oval into a rectangle area with parameters (X,Y,Width,Height) with the current pen color.")
   public void predicateOVAL(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -713,6 +808,13 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     });
   }
 
+  /**
+   * Fill an oval into a rectangular area with coordinates (X,Y,Width,Height) with the current
+   * pen color ({@code filloval/4}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "filloval/4", validate = {
       "+number,+number,+number,+number"}, reference = "Fill an oval into a rectangular area with coordinates (X,Y,Width,Height) with the current pen color.")
   public void predicateFILLOVAL(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -732,6 +834,12 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     });
   }
 
+  /**
+   * Fill all screen by the brush color ({@code fillscreen/0}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "fillscreen/0", reference = "Fill all screen by the brush color.")
   public void predicateFILLSCREEN(final JProlChoicePoint goal, final TermStruct predicate) {
     this.drawOnBuffer(graphics -> {
@@ -743,6 +851,14 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     });
   }
 
+  /**
+   * Change or get the current brush color. If it can't set color then it will return false
+   * ({@code brushcolor/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(signature = "brushcolor/1", validate = {
       "?atom"}, reference = "Change or get the current brush color. If it can't set color then it will return false")
   public boolean predicateBRUSHCOLOR(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -764,6 +880,12 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     return true;
   }
 
+  /**
+   * Set the title for the current graphic screen ({@code settitle/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "settitle/1", validate = {
       "+atom"}, reference = "Set the title for the current graphic screen")
   public void predicateSETTITLE(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -777,6 +899,14 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     });
   }
 
+  /**
+   * Change or get the current pen color. If it can't set color then it will return false
+   * ({@code pencolor/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "pencolor/1", validate = {
       "?atom"}, reference = "Change or get the current pen color. If it can't set color then it will return false")
   public boolean predicatePENCOLOR(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -901,6 +1031,13 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     });
   }
 
+  /**
+   * Arguments (frequency_hz,length_ms). Generate sound tone with frequency in hertz and length
+   * in milliseconds ({@code play_sound/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "play_sound/2", validate = {
       "+number,+number"}, reference = "Arguments (frequency_hz,length_ms). Generate sound tone with frequency in hertz and length in milliseconds.")
   public void predicatePLAYSOUND(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -947,6 +1084,14 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     }
   }
 
+  /**
+   * Arguments (sprite_id, x, y). Draw a sprite by its sprite id at coordinates ({@code
+   * draw_sprite/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "draw_sprite/3", validate = {
       "+atom, +number, +number"}, reference = "Arguments (sprite_id, x, y). Draw a sprite by its sprite id at coordinates.")
   public boolean predicateDRAWSPRITE(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -965,6 +1110,15 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     }
   }
 
+  /**
+   * Arguments (sprite_id, image_path). Format can be 'png','jpg' or 'gif'. Load sprite from
+   * file and keep it as named by sprite id. It can throw 'permission_error' exception if it is
+   * not possible to read the image ({@code load_sprite/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "load_sprite/2", validate = {
       "+atom,+atom"}, reference = "Arguments (sprite_id, image_path). Format can be 'png','jpg' or 'gif'. Load sprite from file and keep it as named by sprite id. It can throw 'permission_error' exception if it is not possible to read the image.")
   public boolean predicateLOADSPRITE(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -991,6 +1145,13 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     }
   }
 
+  /**
+   * Arguments (soundclip_id, loop). Play sound clip ({@code play_soundclip/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "play_soundclip/2", validate = {
       "+atom, +number"}, reference = "Arguments (soundclip_id, loop). Play sound clip.")
   public boolean predicatePLAYSOUNDCLIP2(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -1006,6 +1167,13 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     }
   }
 
+  /**
+   * Arguments (soundclip_id). Play sound clip ({@code play_soundclip/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "play_soundclip/1", validate = {
       "+atom"}, reference = "Arguments (soundclip_id). Play sound clip.")
   public boolean predicatePLAYSOUNDCLIP1(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -1020,6 +1188,13 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     }
   }
 
+  /**
+   * Arguments (soundclip_id). Stop play sound clip ({@code stop_soundclip/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "stop_soundclip/1", validate = {
       "+atom"}, reference = "Arguments (soundclip_id). Stop play sound clip.")
   public boolean predicateSTOPSOUNDCLIP(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -1034,6 +1209,13 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     }
   }
 
+  /**
+   * Arguments (soundclip_id). Check sound clip play status ({@code is_soundclip_playing/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "is_soundclip_playing/1", validate = {
       "+atom"}, reference = "Arguments (soundclip_id). Check sound clip play status.")
   public boolean predicateISSOUNDCLIPPLAYING(final JProlChoicePoint goal,
@@ -1048,6 +1230,15 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     }
   }
 
+  /**
+   * Arguments (soundclip_id, soundclip_path). Format can be AIFF, AU or WAV. Load sound clip
+   * from file and keep it as named by sound clip id. It can throw 'permission_error' exception
+   * if it is not possible to read the file ({@code load_soundclip/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "load_soundclip/2", validate = {
       "+atom,+atom"}, reference = "Arguments (soundclip_id, soundclip_path). Format can be AIFF, AU or WAV. Load sound clip from file and keep it as named by sound clip id. It can throw 'permission_error' exception if it is not possible to read the file.")
   public boolean predicateLOADSOUNDCLIP(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -1074,6 +1265,14 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     }
   }
 
+  /**
+   * Arguments (image_name,format_name). Format can be 'png','jpg' or 'gif'. Save the current
+   * graphic buffer state as a named image with the type. It can throw 'permission_error'
+   * exception if it is not possible to write the image ({@code saveimage/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "saveimage/2", validate = {
       "+atom,+atom"}, reference = "Arguments (image_name,format_name). Format can be 'png','jpg' or 'gif'. Save the current graphic buffer state as a named image with the type. It can throw 'permission_error' exception if it is not possible to write the image.")
   public void predicateSAVEIMAGE(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -1084,6 +1283,15 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
         format.getText().trim().toLowerCase(), predicate);
   }
 
+  /**
+   * Change or get the graphic screen size (width,height) and fill it with the current
+   * background color. Pay attention, the predicate creates the new offscreen buffer so don't
+   * use it to clear screen ({@code graphics/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "graphics/2", validate = {
       "?integer,?integer"}, reference = "Change or get the graphic screen size (width,height) and fill it with the current background color. Pay attention, the predicate creates the new offscreen buffer so don't use it to clear screen.")
   public boolean predicateGRAPHICS(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -1345,10 +1553,18 @@ public final class JProlGfxLibrary extends AbstractJProlLibrary
     }
   }
 
+  /**
+   * Transfers a buffered image through the system clipboard.
+   */
   public static class ImageToClipboard implements Transferable {
 
     private final BufferedImage image;
 
+    /**
+     * Creates a new ImageToClipboard.
+     *
+     * @param image image placed on the clipboard
+     */
     public ImageToClipboard(final BufferedImage image) {
       this.image = image;
     }

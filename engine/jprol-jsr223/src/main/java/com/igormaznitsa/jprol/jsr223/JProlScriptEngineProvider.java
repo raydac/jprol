@@ -7,6 +7,8 @@ package com.igormaznitsa.jprol.jsr223;
 public interface JProlScriptEngineProvider extends JProlBindingsConstants {
 
   /**
+   * Engine that owns this object.
+   *
    * @return the script engine instance
    */
   JProlScriptEngine getJProlScriptEngine();

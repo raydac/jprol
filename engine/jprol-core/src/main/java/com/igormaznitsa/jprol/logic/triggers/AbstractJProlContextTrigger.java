@@ -26,16 +26,28 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Trigger that records which predicate indicators it watches.
+ */
 public abstract class AbstractJProlContextTrigger implements JProlContextTrigger {
 
   private final Map<String, Set<JProlTriggerType>> signatureMap;
   private final Map<String, Set<JProlTriggerType>> immutableMap;
 
+  /**
+   * Creates a trigger with an empty set of watched predicate indicators.
+   */
   public AbstractJProlContextTrigger() {
     this.signatureMap = new ConcurrentHashMap<>();
     this.immutableMap = unmodifiableMap(this.signatureMap);
   }
 
+  /**
+   * Watches a predicate indicator for the given trigger events.
+   *
+   * @param signature    predicate indicator in {@code name/arity} form
+   * @param triggerTypes events to watch for the signature
+   */
   public void register(final String signature,
                        final Set<JProlTriggerType> triggerTypes) {
     String validatedSignature = reassembleSignatureOrNull(signature);
@@ -49,10 +61,18 @@ public abstract class AbstractJProlContextTrigger implements JProlContextTrigger
         Collections.unmodifiableSet(EnumSet.copyOf(triggerTypes)));
   }
 
+  /**
+   * Forgets every predicate indicator this trigger watches.
+   */
   public void clear() {
     this.signatureMap.clear();
   }
 
+  /**
+   * Stops watching one predicate indicator.
+   *
+   * @param signature predicate indicator in {@code name/arity} form
+   */
   public void remove(final String signature) {
     String validatedSignature = reassembleSignatureOrNull(signature);
 

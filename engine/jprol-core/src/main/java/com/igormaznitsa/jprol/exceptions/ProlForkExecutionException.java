@@ -23,23 +23,47 @@ import com.igormaznitsa.jprol.data.Term;
 import com.igormaznitsa.jprol.data.TermStruct;
 import java.util.Arrays;
 
+/**
+ * Failure of a goal proved on another task, carrying the causes from that task.
+ */
 public class ProlForkExecutionException extends ProlAbstractCatchableException {
 
   private static final Term ERROR_TERM = newAtom("fork_error");
 
+  /**
+   * Failures collected from the forked tasks.
+   */
   private final Throwable[] throwableArray;
 
+  /**
+   * Creates a new ProlForkExecutionException.
+   *
+   * @param culprit term that caused the error
+   * @param causes  failures collected from forked tasks
+   */
   public ProlForkExecutionException(final Term culprit, final Throwable[] causes) {
     this("Error during a fork thread " + (causes != null ? Arrays.toString(causes) : "[]") + '\'',
         culprit, causes);
   }
 
+  /**
+   * Creates a new ProlForkExecutionException.
+   *
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   * @param causes failures collected from forked tasks
+   */
   public ProlForkExecutionException(final String message, final Term culprit,
                                     final Throwable[] causes) {
     super(message, culprit);
     this.throwableArray = causes == null ? new Throwable[0] : causes;
   }
 
+  /**
+   * Failures collected from the forked tasks.
+   *
+   * @return the result
+   */
   public Throwable[] getThrowableArray() {
     return this.throwableArray.clone();
   }

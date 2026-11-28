@@ -155,10 +155,20 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
   private static final Term ORDER_GT = Terms.newAtom(">");
   private static final Term ORDER_EQ = Terms.newAtom("=");
 
+  /**
+   * Creates a new JProlCoreLibrary.
+   */
   public JProlCoreLibrary() {
     super("jprol-core-lib");
   }
 
+  /**
+   * Arithmetic equal ({@code =:=/2}).
+   *
+   * @param goal      choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "=:=/2", validate = {
       "@evaluable,@evaluable"}, reference = "Arithmetic equal")
   public static boolean predicateARITHMETICEQU2(final JProlChoicePoint goal,
@@ -168,6 +178,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return left.compare(right) == 0;
   }
 
+  /**
+   * Determine or test the order between two terms in the standard order of terms. Order is one
+   * of {@code <}, {@code >} or {@code =}, with the obvious meaning ({@code compare/3}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "compare/3", validate = {
       "?atom,@term,@term"}, reference = "Determine or test the order between two terms in the standard order of terms. Order is one of <, > or =, with the obvious meaning.")
   public static boolean predicateORDER3(final JProlChoicePoint choicePoint,
@@ -181,6 +199,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return order.unifyWith(resultOrder);
   }
 
+  /**
+   * Term less than ({@code @</2}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "@</2", validate = {
       "?term,?term"}, reference = "Term less than")
   public static boolean predicateTERMLESS2(final JProlChoicePoint choicePoint,
@@ -188,6 +213,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return choicePoint.compare(predicate.getArgumentAt(0), predicate.getArgumentAt(1)) < 0;
   }
 
+  /**
+   * Check term standard order equality ({@code @=/2}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "@=/2", synonyms = "=@=/2", validate = {
       "?term,?term"}, reference = "Check term standard order equality.")
   public static boolean predicateTermEquals(final JProlChoicePoint choicePoint,
@@ -215,6 +247,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return cloned1.unifyWith(cloned2);
   }
 
+  /**
+   * Term less than or equal to ({@code @=</2}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "@=</2", validate = {
       "?term,?term"}, reference = "Term less than or equal to.")
   public static boolean predicateTERMLESSEQU2(final JProlChoicePoint choicePoint,
@@ -222,6 +261,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return choicePoint.compare(predicate.getArgumentAt(0), predicate.getArgumentAt(1)) <= 0;
   }
 
+  /**
+   * Term greater than ({@code @>/2}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "@>/2", validate = {
       "?term,?term"}, reference = "Term greater than")
   public static boolean predicateTERMGREATER2(final JProlChoicePoint choicePoint,
@@ -229,6 +275,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return choicePoint.compare(predicate.getArgumentAt(0), predicate.getArgumentAt(1)) > 0;
   }
 
+  /**
+   * Term greater than or equal to ({@code @>=/2}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "@>=/2", validate = {
       "?term,?term"}, reference = "Term greater than or equal to.")
   public static boolean predicateTERMGREATEREQU2(final JProlChoicePoint choicePoint,
@@ -236,6 +289,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return choicePoint.compare(predicate.getArgumentAt(0), predicate.getArgumentAt(1)) >= 0;
   }
 
+  /**
+   * Check term strict identity ({@code ==/2}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "==/2", validate = {
       "?term,?term"}, reference = "Check term strict identity.")
   public static boolean predicateEQU2(final JProlChoicePoint choicePoint,
@@ -253,6 +313,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return result == 0;
   }
 
+  /**
+   * Term not identical ({@code \\==/2}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "\\==/2", validate = {
       "?term,?term"}, reference = "Term not identical")
   public static boolean predicateNOTEQU2(final JProlChoicePoint choicePoint,
@@ -260,6 +327,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return choicePoint.compare(predicate.getArgumentAt(0), predicate.getArgumentAt(1)) != 0;
   }
 
+  /**
+   * convert between atom and number ({@code atom_number/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "atom_number/2", validate = {
       "?atom,?number"}, reference = "convert between atom and number")
   public static boolean predicateATOMNUMBER2(final JProlChoicePoint goal,
@@ -307,6 +381,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Arithmetic greater than ({@code >/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = ">/2", validate = {
       "+evaluable,+evaluable"}, reference = "Arithmetic greater than")
   public static boolean predicateARITHGREATER2(final JProlChoicePoint goal,
@@ -316,6 +397,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return left.compare(right) > 0;
   }
 
+  /**
+   * Arithmetic less than ({@code </2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "</2", validate = {
       "+evaluable,+evaluable"}, reference = "Arithmetic less than")
   public static boolean predicateARITHLESS2(final JProlChoicePoint goal,
@@ -325,6 +413,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return left.compare(right) < 0;
   }
 
+  /**
+   * Arithmetic greater than or equal to ({@code >=/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = ">=/2", validate = {
       "+evaluable,+evaluable"}, reference = "Arithmetic greater than or equal to")
   public static boolean predicateARITHGREATEREQU2(final JProlChoicePoint goal,
@@ -334,6 +429,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return left.compare(right) >= 0;
   }
 
+  /**
+   * Arithmetic less than or equal to ({@code =</2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "=</2", validate = {
       "+evaluable,+evaluable"}, reference = "Arithmetic less than or equal to")
   public static boolean predicateARITHLESSEQU2(final JProlChoicePoint goal,
@@ -343,6 +445,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return left.compare(right) <= 0;
   }
 
+  /**
+   * Arithmetic Not equal ({@code =\\=/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "=\\=/2", validate = {
       "+evaluable,+evaluable"}, reference = "Arithmetic Not equal")
   public static boolean predicateARITHNOTEQU2(final JProlChoicePoint goal,
@@ -352,6 +461,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return left.compare(right) != 0;
   }
 
+  /**
+   * Bitwise exclusive or ({@code xor/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "xor/2", validate = {
       "+evaluable,+evaluable"}, reference = "Bitwise exclusive or.")
   public static Term predicateXOR2(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -366,6 +482,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return newLong(left.toNumber().longValue() ^ right.toNumber().longValue(), UNKNOWN);
   }
 
+  /**
+   * Bitwise 'not' ({@code \\/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "\\/1", validate = {
       "+evaluable"}, reference = "Bitwise 'not'")
   public static Term predicateBITWISENOT1(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -378,6 +501,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return newLong(~arg.toNumber().longValue(), UNKNOWN);
   }
 
+  /**
+   * Bitwise 'or' ({@code \\//2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "\\//2", validate = {
       "+evaluable,+evaluable"}, reference = "Bitwise 'or'")
   public static Term predicateBITWISEOR2(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -392,6 +522,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return newLong(left.toNumber().longValue() | right.toNumber().longValue(), UNKNOWN);
   }
 
+  /**
+   * Bitwise 'and' ({@code /\\/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "/\\/2", validate = {
       "+evaluable,+evaluable"}, reference = "Bitwise 'and'")
   public static Term predicateBITWISEAND2(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -406,6 +543,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return newLong(left.toNumber().longValue() & right.toNumber().longValue(), UNKNOWN);
   }
 
+  /**
+   * Modulus ({@code mod/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "mod/2", validate = {
       "+evaluable,+evaluable"}, reference = "Modulus")
   public static Term predicateMOD2(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -437,6 +581,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return remainder;
   }
 
+  /**
+   * Remainder ({@code rem/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "rem/2", validate = {
       "+evaluable,+evaluable"}, reference = "Remainder")
   public static Term predicateREM2(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -465,6 +616,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Power ({@code **}/2).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, synonyms = "^/2", signature = "**/2", validate = {
       "+evaluable,+evaluable"}, reference = "Power")
   public static Term predicatePOWER2(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -477,6 +635,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return tryAsLong(Math.pow(valueLeft, valueRight));
   }
 
+  /**
+   * Addition ({@code +/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "+/2", validate = {
       "+evaluable,+evaluable"}, reference = "Addition")
   public static Term predicateADDTWO2(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -485,6 +650,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return left.add(right);
   }
 
+  /**
+   * Sine ({@code sin/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "sin/1", validate = {
       "+evaluable"}, reference = "Sine")
   public static Term predicateSIN1(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -492,6 +664,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return tryAsLong(Math.sin(arg.toNumber().doubleValue()));
   }
 
+  /**
+   * Integer part ({@code float_integer_part/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "float_integer_part/1", validate = {
       "+evaluable"}, reference = "Integer part")
   public static Term predicateFLOATINTEGERPART1(final JProlChoicePoint goal,
@@ -500,6 +679,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return newLong(arg.toNumber().longValue(), UNKNOWN);
   }
 
+  /**
+   * Fractional part ({@code float_fractional_part/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "float_fractional_part/1", validate = {
       "+evaluable"}, reference = "Fractional part")
   public static Term predicateFLOATFRACTIONALPART1(final JProlChoicePoint goal,
@@ -510,6 +696,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return tryAsLong(value - (double) valueInt);
   }
 
+  /**
+   * Floor ({@code floor/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "floor/1", validate = {
       "+evaluable"}, reference = "Floor")
   public static Term predicateFLOOR1(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -518,6 +711,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return newLong((long) Math.floor(value), UNKNOWN);
   }
 
+  /**
+   * Truncate ({@code truncate/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "truncate/1", validate = {
       "+evaluable"}, reference = "Truncate")
   public static Term predicateTRUNCATE1(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -526,6 +726,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return newLong(value < 0 ? (long) Math.ceil(value) : (long) Math.floor(value), UNKNOWN);
   }
 
+  /**
+   * Round ({@code round/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "round/1", validate = {
       "+evaluable"}, reference = "Round")
   public static Term predicateROUND1(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -534,6 +741,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return newLong(Math.round(value), UNKNOWN);
   }
 
+  /**
+   * Ceiling ({@code ceiling/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "ceiling/1", validate = {
       "+evaluable"}, reference = "Ceiling")
   public static Term predicateCEILING1(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -542,6 +756,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return newLong((long) Math.ceil(value), UNKNOWN);
   }
 
+  /**
+   * Cosine ({@code cos/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "cos/1", validate = {
       "+evaluable"}, reference = "Cosine")
   public static Term predicateCOS1(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -550,6 +771,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return tryAsLong(Math.cos(value));
   }
 
+  /**
+   * Arc tangent ({@code atan/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "atan/1", validate = {
       "+evaluable"}, reference = "Arc tangent")
   public static Term predicateATAN(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -558,6 +786,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return tryAsLong(Math.atan(value));
   }
 
+  /**
+   * Exponentiation ({@code exp/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "exp/1", validate = {
       "+evaluable"}, reference = "Exponentiation")
   public static Term predicateEXP(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -566,6 +801,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return tryAsLong(Math.exp(value));
   }
 
+  /**
+   * Log ({@code log/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "log/1", validate = {
       "+evaluable"}, reference = "Log")
   public static Term predicateLOG(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -574,6 +816,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return tryAsLong(Math.log(value));
   }
 
+  /**
+   * Square root ({@code sqrt/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "sqrt/1", validate = {
       "+evaluable"}, reference = "Square root")
   public static Term predicateSQRT(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -582,6 +831,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return tryAsLong(Math.sqrt(value));
   }
 
+  /**
+   * Absolute value ({@code abs/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "abs/1", validate = {
       "+evaluable"}, reference = "Absolute value")
   public static Term predicateABS(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -589,6 +845,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return arg.abs();
   }
 
+  /**
+   * SIGN ({@code sign/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "sign/1", validate = {
       "+evaluable"}, reference = "SIGN")
   public static Term predicateSIGN(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -596,6 +859,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return arg.sign();
   }
 
+  /**
+   * Breaking atoms ({@code sub_atom/5}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(signature = "sub_atom/5", validate = {
       "+atom,?integer,?integer,?integer,?term"}, reference = "Breaking atoms")
   public static boolean predicateSUBATOM(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -772,6 +1042,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     );
   }
 
+  /**
+   * Subtraction ({@code -/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "-/2", validate = {
       "+evaluable,+evaluable"}, reference = "Subtraction")
   public static Term predicateSUBTWO(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -780,6 +1057,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return left.sub(right);
   }
 
+  /**
+   * Negation ({@code -/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "-/1", validate = {
       "+evaluable"}, reference = "Negation")
   public static Term predicateNeg(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -787,12 +1071,26 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return val.neg();
   }
 
+  /**
+   * Not action over a number ({@code +/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "+/1", validate = {
       "+evaluable"}, reference = "Not action over a number")
   public static Term predicateTheSame(final JProlChoicePoint goal, final TermStruct predicate) {
     return calcEvaluable(goal, predicate.getArgumentAt(0));
   }
 
+  /**
+   * Multiplication ({@code *}/2).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "*/2", validate = {
       "+evaluable,+evaluable"}, reference = "Multiplication")
   public static Term predicateMUL(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -801,6 +1099,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return left.mul(right);
   }
 
+  /**
+   * Division ({@code //2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "//2", validate = {
       "+evaluable,+evaluable"}, reference = "Division")
   public static Term predicateDIV(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -818,6 +1123,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Integer division ({@code ///2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "///2", synonyms = "div/2", validate = {
       "+evaluable,+evaluable"}, reference = "Integer division.")
   public static Term predicateIDIV2(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -836,6 +1148,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Bitwise left shift ({@code <</2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = "<</2", validate = {
       "+evaluable,+evaluable"}, reference = "Bitwise left shift")
   public static Term predicateSHIFTL2(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -848,6 +1167,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return newLong(value << shift, UNKNOWN);
   }
 
+  /**
+   * Bitwise right shift ({@code >>/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return the result
+   */
   @JProlPredicate(evaluable = true, signature = ">>/2", validate = {
       "+evaluable,+evaluable"}, reference = "Bitwise right shift")
   public static Term predicateSHIFTR(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -860,11 +1186,24 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return newLong(value >> shift, UNKNOWN);
   }
 
+  /**
+   * repeat is true. It just places a choice point every call ({@code repeat/0}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(signature = "repeat/0", reference = "repeat is true. It just places a choice point every call.")
   public static void predicateREPEAT0(final JProlChoicePoint goal, final TermStruct predicate) {
     // we just make choose point
   }
 
+  /**
+   * call(G) is true if and only if G represents a goal which is true ({@code call/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(signature = "call/1", validate = {
       "+callable"}, reference = "call(G) is true if and only if G represents a goal which is true.")
   public static boolean predicateCALL(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -911,6 +1250,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return result;
   }
 
+  /**
+   * once(Term) is true. once/1 is not re-executable ({@code once/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "once/1", validate = {
       "+callable"}, reference = "once(Term) is true. once/1 is not re-executable.")
   public static boolean predicateONCE(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -922,6 +1268,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return nextResult != null;
   }
 
+  /**
+   * '->'(If, Then) is true if and only if If is true and Then is true for the first solution
+   * of If ({@code ->/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(changesChooseChain = true, signature = "->/2", validate = ":callable,:term", reference = "'->'(If, Then) is true if and only if If is true and Then is true for the first solution of If")
   public static boolean predicateIFTHEN(final JProlChoicePoint goal, final TermStruct predicate) {
     // if-then
@@ -938,11 +1292,25 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return result;
   }
 
+  /**
+   * var(X) is true if and only if X is a variable ({@code var/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "var/1", validate = "@term", reference = "var(X) is true if and only if X is a variable.")
   public static boolean predicateVAR(final JProlChoicePoint goal, final TermStruct predicate) {
     return predicate.getArgumentAt(0).tryGround().getTermType() == VAR;
   }
 
+  /**
+   * nonvar(X) is true if and only if X is not a variable ({@code nonvar/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "nonvar/1", validate = "@term", reference = "nonvar(X) is true if and only if X is not a variable.")
   public static boolean predicateNONVAR(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0);
@@ -953,18 +1321,39 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * atom(X) is true if and only if X is an atom ({@code atom/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "atom/1", validate = "@term", reference = "atom(X) is true if and only if X is an atom.")
   public static boolean predicateATOM(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
     return arg.getTermType() == ATOM && !(arg instanceof NumericTerm);
   }
 
+  /**
+   * True if Term holds no free variables ({@code ground/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "ground/1", validate = "@term", reference = "True if Term holds no free variables.")
   public static boolean predicateGROUND(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
     return arg.isGround();
   }
 
+  /**
+   * True if Term is bound to an atom or a compound term ({@code callable/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "callable/1", validate = "@term", reference = "True if Term is bound to an atom or a compound term.")
   public static boolean predicateCALLABLE(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
@@ -972,6 +1361,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
         arg.getTermType() == STRUCT;
   }
 
+  /**
+   * True if Term is bound to a string ({@code string/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "string/1", validate = "@term", reference = "True if Term is bound to a string.")
   public static boolean predicateSTRING(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
@@ -986,24 +1382,53 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * integer(X) is true if and only if X is an integer ({@code integer/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "integer/1", validate = "@term", reference = "integer(X) is true if and only if X is an integer.")
   public static boolean predicateINTEGER(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
     return arg instanceof TermLong;
   }
 
+  /**
+   * number(X) is true if and only if X is an integer or a float ({@code number/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "number/1", validate = "@term", reference = "number(X) is true if and only if X is an integer or a float.")
   public static boolean predicateNUMBER(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
     return arg instanceof NumericTerm;
   }
 
+  /**
+   * float(X) is true if and only if X is a float ({@code float/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "float/1", validate = "@term", reference = "float(X) is true if and only if X is a float.")
   public static boolean predicateFLOAT(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
     return arg instanceof TermDouble;
   }
 
+  /**
+   * compound(X) is true if and only if X is a compound term, that is neither atomic nor a
+   * variable ({@code compound/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "compound/1", validate = "@term", reference = "compound(X) is true if and only if X is a compound term, that is neither atomic nor a variable.")
   public static boolean predicateCOMPOUND(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term atom = predicate.getArgumentAt(0).tryGround();
@@ -1016,12 +1441,27 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return false;
   }
 
+  /**
+   * atomic(X) is true if and only if X is atomic (that is an atom, an integer or a float)
+   * ({@code atomic/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "atomic/1", validate = "@term", reference = "atomic(X) is true if and only if X is atomic (that is an atom, an integer or a float).")
   public static boolean predicateATOMIC(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term arg = predicate.getArgumentAt(0).tryGround();
     return arg.getTermType() == ATOM || arg.isNullList();
   }
 
+  /**
+   * arg(N,Term, Arg) is true if nad only if the Nth argument of Term is Arg ({@code arg/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "arg/3", validate = {
       "+integer,+compound_term,?term"}, reference = "arg(N,Term, Arg) is true if nad only if the Nth argument of Term is Arg")
   public static boolean predicateARG(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -1056,6 +1496,15 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return result;
   }
 
+  /**
+   * functor(Term, Name, Arity) is true if and only if Term is a compound term with functor
+   * name Name and arity Arity or Term is an atomic term equal to Name and Arity is 0 ({@code
+   * functor/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "functor/3", validate = {
       "?term,?name,?arity"},
       reference = "functor(Term, Name, Arity) is true if and only if Term is a compound term with functor name Name and arity Arity or Term is an atomic term equal to Name and Arity is 0.")
@@ -1129,6 +1578,15 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
 
   }
 
+  /**
+   * Iterate right list elements and unification of them with first allowed element in left
+   * list, false if any right list element to unified. Allows extract data in case like
+   * ll2r([index=1,body='hello'],[index=Index,body=Body]) ({@code ll2r/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "ll2r/2", validate = {"+list,+list"},
       reference = "Iterate right list elements and unification of them with first allowed element in left list, false if any right list element to unified. Allows extract data in case like ll2r([index=1,body='hello'],[index=Index,body=Body]).")
   public static boolean predicateLL2R(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -1162,6 +1620,15 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return freeIndex.isEmpty();
   }
 
+  /**
+   * True when the string is represented by bytes in encoding. If the string is instantiated it
+   * may represent text as an atom. Bytes is always a list of integers in the range 0 ... 255
+   * ({@code string_bytes/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "string_bytes/3", validate = {"?atom,?list,+atom"},
       reference = "True when the string is represented by bytes in encoding. If the string is instantiated it may represent text as an atom. Bytes is always a list of integers in the range 0 ... 255.")
   public static boolean predicateSTRING_BYTES(final JProlChoicePoint goal,
@@ -1203,6 +1670,15 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Term =.. List is true if and only if * Term is an atomic term and List is the list whose
+   * only element is Term, or * Term is a compound term and List is the list whose head is the
+   * functor name of Term and whose tail is the list of the arguments of Term ({@code =../2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "=../2", validate = {"+term,?list",
       "?term,?list"}, reference = "Term =.. List is true if and only if\n* Term is an atomic term and List is the list whose only element is Term, or\n* Term is a compound term and List is the list whose head is the functor name of Term and whose tail is the list of the arguments of Term. ")
   public static boolean predicateUNIV(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -1228,6 +1704,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Concatenate a list of lists. Is true if the left argument is a list of lists, and the
+   * right one is the concatenation of these lists ({@code append/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "append/2", validate = {"+list,?list"},
       reference = "Concatenate a list of lists. Is true if the left argument is a list of lists, and the right one is the concatenation of these lists.")
   public static boolean predicateAPPEND(final JProlChoicePoint goal,
@@ -1249,6 +1733,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return right.unifyWith(TermList.listOf(concatenated));
   }
 
+  /**
+   * atom_chars(Atom, List) succeeds if and only if List is a list whose elements are the one
+   * character atoms that in order make up Atom ({@code atom_chars/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "atom_chars/2", validate = {"+atom,?char_list",
       "?atom,+char_list"}, reference = "atom_chars(Atom, List) succeeds if and only if List is a list whose elements are the one character atoms that in order make up  Atom.")
   public static boolean predicateATOMCHARS(final JProlChoicePoint goal,
@@ -1292,6 +1784,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return false;
   }
 
+  /**
+   * char_code(Char, Code) succeeds if and only if Code is the character code that corresponds
+   * to the character Char ({@code char_code/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "char_code/2", validate = {
       "+char,?integer",
       "-char,+integer"}, reference = "char_code(Char, Code) succeeds if and only if Code is the character code that corresponds to the character Char.")
@@ -1313,6 +1813,15 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return false;
   }
 
+  /**
+   * number_codes(Number, CodeList) succeeds if and only if CodeList is a list whose elements
+   * are the codes for the one character atoms that in order make up Number ({@code
+   * number_codes/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "number_codes/2", validate = {
       "?number,?code_list"}, reference = "number_codes(Number, CodeList) succeeds if and only if CodeList is a list whose elements are the codes for the one character atoms that in order make up Number.")
   public static boolean predicateNUMBERCODES(final JProlChoicePoint goal,
@@ -1378,6 +1887,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return false;
   }
 
+  /**
+   * True if PredicateIndicator is a currently defined predicate. It looks for predicates both
+   * in knowledge base and attached libraries ({@code current_predicate_all/1}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(signature = "current_predicate_all/1",
       validate = {"?predicate_indicator"},
       reference = "True if PredicateIndicator is a currently defined predicate. It looks for predicates both in knowledge base and attached libraries."
@@ -1413,6 +1930,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * True if PredicateIndicator is a currently defined predicate. It looks for predicates only
+   * in current knowledge base ({@code current_predicate/1}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(signature = "current_predicate/1",
       validate = {"?predicate_indicator"},
       reference = "True if PredicateIndicator is a currently defined predicate. It looks for predicates only in current knowledge base."
@@ -1446,6 +1971,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Atom3 forms the concatenation of Atom1 and Atom2 ({@code atom_concat/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(signature = "atom_concat/3",
       validate = {"?atom,?atom,?atom"},
       reference = "Atom3 forms the concatenation of Atom1 and Atom2.")
@@ -1529,6 +2061,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return false;
   }
 
+  /**
+   * number_chars(Number, List) succeeds if and only if List is a list whose elements are the
+   * one character atoms that in order make up Number ({@code number_chars/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(
       determined = true,
       signature = "number_chars/2",
@@ -1611,6 +2151,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return result;
   }
 
+  /**
+   * Allows to make integer counter from a variable, (TermVar, Low, High) ({@code for/3}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(signature = "for/3", validate = {
       "?term,+integer,+integer"}, reference = "Allows to make integer counter from a variable, (TermVar, Low, High).")
   public static boolean predicateFOR3(final JProlChoicePoint choicePoint,
@@ -1667,6 +2214,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Generate pseudo random in 0(included)...limit(excluded) or select random element from the
+   * list ({@code rnd/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "rnd/2", validate = {"+integer,?integer",
       "+list,?term"}, reference = "Generate pseudo random in 0(included)...limit(excluded) or select random element from the list.")
   public static boolean predicateRND(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -1689,6 +2244,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return second.unifyWith(result);
   }
 
+  /**
+   * atom_length(Atom, Length) is true if and only if the integer Length equals the number of
+   * characters in the name of the atom Atom ({@code atom_length/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "atom_length/2", validate = {
       "+term,?integer"}, reference = "atom_length(Atom, Length) is true if and only if the integer Length equals the number of characters in the name of the atom Atom.")
   public static boolean predicateATOMLENGTH(final JProlChoicePoint goal,
@@ -1700,6 +2263,15 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return left.unifyWith(right);
   }
 
+  /**
+   * atom_codes(Atom, List) succeeds if and only if List is a list whose elements are the
+   * character codes that in order correspond to the characters that make up Atom ({@code
+   * atom_codes/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "atom_codes/2", validate = {
       "+atom,?code_list",
       "?atom,+code_list"}, reference = "atom_codes(Atom, List) succeeds if and only if List is a list whose elements are the character codes that in order correspond to the characters that make up  Atom.")
@@ -1753,6 +2325,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return false;
   }
 
+  /**
+   * True if Sorted can be unified with a list holding the elements of List, sorted to the
+   * standard order of terms ({@code sort/2}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "sort/2", validate = {
       "+list,?list"}, reference = "True if Sorted can be unified with a list holding the elements of List, sorted to the standard order of terms")
   public static boolean predicateSORT2(final JProlChoicePoint choicePoint,
@@ -1769,6 +2349,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return targetList.unifyWith(sourceListAsList.sort(choicePoint, true));
   }
 
+  /**
+   * Equivalent to sort/2, but does not remove duplicates. Raises a type_error if List is a
+   * cyclic list or not a list ({@code msort/2}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "msort/2", validate = {
       "+list,?list"}, reference = "Equivalent to sort/2, but does not remove duplicates. Raises a type_error if List is a cyclic list or not a list.")
   public static boolean predicateMSORT2(final JProlChoicePoint choicePoint,
@@ -1785,6 +2373,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return targetList.unifyWith(sourceListAsList.sort(choicePoint, false));
   }
 
+  /**
+   * Creates a list of the instantiations Template gets successively on backtracking over Goal
+   * and unifies the result with Bag ({@code findall/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "findall/3", validate = {
       "?term,+callable,?list"}, reference = "Creates a list of the instantiations Template gets successively on backtracking over Goal and unifies the result with Bag.")
   public static boolean predicateFINDALL3(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -1817,6 +2413,17 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return instances.unifyWith(result == null ? NULL_LIST : result);
   }
 
+  /**
+   * Unify Bag with the alternatives of Template. If Goal has free variables besides the one
+   * sharing with Template, bagof/3 will backtrack over the alternatives of these free
+   * variables, unifying Bag with the corresponding alternatives of Template. The construct
+   * +TermVar^Goal tells bagof/3 not to bind TermVar in Goal. bagof/3 fails if Goal has no
+   * solutions ({@code bagof/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(signature = "bagof/3", validate = {
       "?term,+callable,?list"}, reference = "Unify Bag with the alternatives of Template. If Goal has free variables besides the one sharing with Template, bagof/3 will backtrack over the alternatives of these free variables, unifying Bag with the corresponding alternatives of Template. The construct +TermVar^Goal tells bagof/3 not to bind TermVar in Goal. bagof/3 fails if Goal has no solutions.")
   public static boolean predicateBAGOF(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -1934,6 +2541,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Equivalent to bagof/3, but sorts the result using sort/2 to get a sorted list of
+   * alternatives without duplicates ({@code setof/3}).
+   *
+   * @param choicePoint choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(signature = "setof/3", validate = {
       "?term,+callable,?list"}, reference = "Equivalent to bagof/3, but sorts the result using sort/2 to get a sorted list of alternatives without duplicates.")
   public static boolean predicateSETOF3(final JProlChoicePoint choicePoint,
@@ -2063,6 +2678,15 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * True if Length represents the number of elements in List. This predicate is a true
+   * relation and can be used to find the length of a list or produce a list (holding
+   * variables) of length Length ({@code length/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(signature = "length/2", validate = {
       "?list,?number"}, reference = "True if Length represents the number of elements in List. This predicate is a true relation and can be used to find the length of a list or produce a list (holding variables) of length Length.")
   public static boolean predicateLENGTH(final JProlChoicePoint goal,
@@ -2124,6 +2748,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Is true when the elements of List2 are in reverse order compared to List1 ({@code
+   * reverse/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "reverse/2", validate = {
       "?list,?list"}, reference = "Is true when the elements of List2 are in reverse order compared to List1.")
   public static boolean predicateREVERSE(final JProlChoicePoint goal,
@@ -2156,6 +2788,15 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * A goal catch(Goal, Catcher, Handler) is true if 1. call(Goal) is true, or 2. An exception
+   * is raised which throws a Ball that is caught by Catcher and Handler then succeeds ({@code
+   * catch/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(signature = "catch/3", validate = "+callable,?term,+callable", reference = "A goal catch(Goal, Catcher, Handler) is true if\n1. call(Goal) is true, or\n2. An exception is raised which throws a Ball that is caught by Catcher and Handler then succeeds ")
   public static boolean predicateCATCH(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term catching = predicate.getArgumentAt(0).tryGround();
@@ -2243,6 +2884,12 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * Throw an exception which can be caught by catch/3 ({@code throw/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "throw/1", validate = "+callable", reference = "Throw an exception which can be caught by catch/3")
   public static void predicateTHROW(final JProlChoicePoint goal, final TermStruct predicate) {
     final Term term = predicate.getArgumentAt(0).tryGround();
@@ -2290,6 +2937,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
                 context.getName()));
   }
 
+  /**
+   * Associate the term with the atom name or replace the currently associated value with value
+   * in global variables store. Critical error raises if global variables store is not provided
+   * for context ({@code nb_setval/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "nb_setval/2", validate = "+name, +term", reference = "Associate the term with the atom name or replace the currently associated value with value in global variables store. Critical error raises if global variables store is not provided for context.")
   public static void predicateNBSETVAL2(final JProlChoicePoint goal, final TermStruct predicate) {
     final String name = predicate.getArgumentAt(0).tryGround().getText();
@@ -2298,6 +2953,16 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     findNamedTermGlobalStore(goal.getContext(), predicate).setValue(globalValueName, value);
   }
 
+  /**
+   * Get the value from context named term global store associated with the global variable
+   * name and unify it with value. Raises existence_error(variable, Name) if the variable does
+   * not exist. Critical error raises if global variables store is not provided for context
+   * ({@code nb_getval/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "nb_getval/2", validate = "+name, ?term", reference = "Get the value from context named term global store associated with the global variable name and unify it with value. Raises existence_error(variable, Name) if the variable does not exist. Critical error raises if global variables store is not provided for context.")
   public static boolean predicateNBGETVAL2(final JProlChoicePoint goal,
                                            final TermStruct predicate) {
@@ -2310,6 +2975,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return value.unifyWith(stored.makeClone());
   }
 
+  /**
+   * Delete the named global variable in the context NbStore. Succeeds also if the named
+   * variable does not exist. Critical error raises if global variables store is not provided
+   * for context ({@code nb_delete/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "nb_delete/1", validate = "+name", reference = "Delete the named global variable in the context NbStore. Succeeds also if the named variable does not exist. Critical error raises if global variables store is not provided for context.")
   public static void predicateNBDELETE1(final JProlChoicePoint goal, final TermStruct predicate) {
     final String name = predicate.getArgumentAt(0).tryGround().getText();
@@ -2317,6 +2990,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     findNamedTermGlobalStore(goal.getContext(), predicate).remove(globalValueName);
   }
 
+  /**
+   * Pauses execution of the current thread for the specified time in milliseconds ({@code
+   * pause/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "pause/1", validate = {
       "+integer"}, reference = "Pauses execution of the current thread for the specified time in milliseconds.")
   public static void predicatePAUSE(final JProlChoicePoint goal, final TermStruct predicate) {
@@ -2333,6 +3013,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     }
   }
 
+  /**
+   * addtrigger(somepredicate/3) is true if detected registered triggers for signature. The
+   * predicate allows to remove all registered triggers for signature ({@code addtrigger/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "addtrigger/1", validate = {
       "+predicate_indicator"}, reference = "addtrigger(somepredicate/3) is true if detected registered triggers for signature. The predicate allows to remove all registered triggers for signature.")
   public static boolean predicateREGTRIGGER1(final JProlChoicePoint goal,
@@ -2342,6 +3030,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return goal.getContext().removeTrigger(ProlUtils.indicatorAsStringOrNull(indicator));
   }
 
+  /**
+   * addtrigger(somepredicate/3,['assert'],triggerhandler) is always true. The predicate allows
+   * to register a trigger handler for distinguished predicate signature. The handled trigger
+   * event can be any combination of listed: assert, retract, abolish ({@code addtrigger/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   */
   @JProlPredicate(determined = true, signature = "addtrigger/3", validate = {
       "+predicate_indicator,+list,+callable"}, reference = "addtrigger(somepredicate/3,['assert'],triggerhandler) is always true. The predicate allows to register a trigger handler for distinguished predicate signature. The handled trigger event can be  any combination of listed: assert, retract, abolish.")
   public static void predicateREGTRIGGER3(final JProlChoicePoint goal,
@@ -2383,14 +3079,14 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return (RND.nextLong() >>> 1) % bound;
   }
 
-  @JProlPredicate(determined = true, signature = "copy_term/2", validate = {
-      "?term,?term"}, reference = "copy_term(X,Y) is true if and only if Y unifies with a term T which is a renamed copy of X.")
-  public boolean predicateCOPYTERM2(final JProlChoicePoint goal, final TermStruct predicate) {
-    final Term in = predicate.getArgumentAt(0).tryGround().makeClone();
-    final Term out = predicate.getArgumentAt(1).tryGround();
-    return in.unifyWith(out);
-  }
-
+  /**
+   * between(Lower, Upper, X) is true if X is greater than or equal to Lower, and less than or
+   * equal to Upper ({@code between/3}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(signature = "between/3", validate = {
       "+integer", "+integer",
       "?integer"}, reference = "between(Lower, Upper, X) is true if X is greater than or equal to Lower, and less than or equal to Upper.")
@@ -2422,6 +3118,22 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return valueTerm.unifyWith(newLong(next));
   }
 
+  /**
+   * copy_term(X,Y) is true if and only if Y unifies with a term T which is a renamed copy of X
+   * ({@code copy_term/2}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
+  @JProlPredicate(determined = true, signature = "copy_term/2", validate = {
+      "?term,?term"}, reference = "copy_term(X,Y) is true if and only if Y unifies with a term T which is a renamed copy of X.")
+  public boolean predicateCOPYTERM2(final JProlChoicePoint goal, final TermStruct predicate) {
+    final Term in = predicate.getArgumentAt(0).tryGround().makeClone();
+    final Term out = predicate.getArgumentAt(1).tryGround();
+    return in.unifyWith(out);
+  }
+
   private static long integerArgument(final Term term) {
     if (term.getTermType() == VAR) {
       throw new ProlInstantiationErrorException("Integer argument is not instantiated", term);
@@ -2432,6 +3144,13 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     return term.toNumber().longValue();
   }
 
+  /**
+   * \\+(Term) is true if and only if call(Term) is false ({@code \\+/1}).
+   *
+   * @param goal choice point proving this goal
+   * @param predicate goal whose arguments are the predicate arguments
+   * @return {@code true} when the call succeeds
+   */
   @JProlPredicate(determined = true, signature = "\\+/1", validate = "+callable", reference = "\\+(Term) is true if and only if call(Term) is false.")
   public boolean predicateCannotBeProven1(final JProlChoicePoint goal,
                                           final TermStruct predicate) {

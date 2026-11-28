@@ -18,28 +18,82 @@ package com.igormaznitsa.jprol.data;
 
 import static com.igormaznitsa.jprol.data.TermType.VAR;
 
+/**
+ * An integer or float term.
+ */
 public abstract class NumericTerm extends Term {
 
   NumericTerm(final String text, final SourcePosition sourcePosition) {
     super(text, sourcePosition);
   }
 
+  /**
+   * Negative when this number is smaller, zero when the values are equal, positive when this
+   * number is greater.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public abstract int compare(NumericTerm term);
 
+  /**
+   * Sum of this number and {@code term}.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public abstract NumericTerm add(NumericTerm term);
 
+  /**
+   * Difference of this number minus {@code term}.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public abstract NumericTerm sub(NumericTerm term);
 
+  /**
+   * Quotient of this number divided by {@code term}.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public abstract NumericTerm div(NumericTerm term);
 
+  /**
+   * Product of this number and {@code term}.
+   *
+   * @param term term to check or store
+   * @return the result
+   */
   public abstract NumericTerm mul(NumericTerm term);
 
+  /**
+   * Negation of this number.
+   *
+   * @return the result
+   */
   public abstract NumericTerm neg();
 
+  /**
+   * Absolute value of this number.
+   *
+   * @return the result
+   */
   public abstract NumericTerm abs();
 
+  /**
+   * Sign of this number: negative one, zero, or one.
+   *
+   * @return the result
+   */
   public abstract NumericTerm sign();
 
+  /**
+   * Whether this number is double.
+   *
+   * @return {@code true} when the condition holds
+   */
   public abstract boolean isDouble();
 
   @Override

@@ -22,33 +22,72 @@ import static com.igormaznitsa.jprol.data.Terms.newStruct;
 import com.igormaznitsa.jprol.data.Term;
 import com.igormaznitsa.jprol.data.TermStruct;
 
+/**
+ * Type ProlTypeErrorException.
+ */
 public class ProlTypeErrorException extends ProlAbstractCatchableException {
 
   private static final Term TERM_ERROR = newAtom("type_error");
 
+  /**
+   * Type the term was required to have.
+   */
   private final String validType;
 
+  /**
+   * Creates a new ProlTypeErrorException.
+   *
+   * @param validType the valid type
+   * @param culprit   term that caused the error
+   * @param cause     underlying failure
+   */
   public ProlTypeErrorException(final String validType, final Term culprit, final Throwable cause) {
     super(culprit, cause);
     this.validType = validType == null ? UNDEFINED.getText() : validType;
   }
 
+  /**
+   * Creates a new ProlTypeErrorException.
+   *
+   * @param validType the valid type
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   * @param cause underlying failure
+   */
   public ProlTypeErrorException(final String validType, final String message, final Term culprit,
                                 final Throwable cause) {
     super(message, culprit, cause, null);
     this.validType = validType == null ? UNDEFINED.getText() : validType;
   }
 
+  /**
+   * Creates a new ProlTypeErrorException.
+   *
+   * @param validType the valid type
+   * @param message detail shown with the failure
+   * @param culprit term that caused the error
+   */
   public ProlTypeErrorException(final String validType, final String message, final Term culprit) {
     super(message, culprit);
     this.validType = validType == null ? UNDEFINED.getText() : validType;
   }
 
+  /**
+   * Creates a new ProlTypeErrorException.
+   *
+   * @param validType the valid type
+   * @param culprit term that caused the error
+   */
   public ProlTypeErrorException(final String validType, final Term culprit) {
     super(culprit);
     this.validType = validType == null ? UNDEFINED.getText() : validType;
   }
 
+  /**
+   * Get the valid type of this object.
+   *
+   * @return the valid type of this object
+   */
   public String getValidType() {
     return validType;
   }

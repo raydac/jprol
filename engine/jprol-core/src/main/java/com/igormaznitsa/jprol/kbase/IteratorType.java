@@ -1,5 +1,8 @@
 package com.igormaznitsa.jprol.kbase;
 
+/**
+ * Which clauses a knowledge-base iterator returns.
+ */
 public enum IteratorType {
   /**
    * Find only facts. A fact has not tail and its head is grounded.

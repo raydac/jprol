@@ -1,3 +1,6 @@
+/**
+ * Embeddable Edinburgh-style Prolog engine.
+ */
 open module igormaznitsa.jprol.core {
 
   exports com.igormaznitsa.jprol.annotations;

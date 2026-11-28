@@ -20,11 +20,26 @@ import com.igormaznitsa.jprol.data.Term;
 import com.igormaznitsa.jprol.data.TermStruct;
 import java.util.IdentityHashMap;
 
+/**
+ * Prolog error whose formal term was supplied by caller code.
+ */
 public final class ProlCustomErrorException extends ProlAbstractCatchableException {
 
+  /**
+   * Formal term of this error.
+   */
   private final Term error;
+  /**
+   * Ball term presented to catch/3.
+   */
   private final Term ball;
 
+  /**
+   * Creates a catchable error with the given formal term and culprit.
+   *
+   * @param error   formal part of the error ball
+   * @param culprit term that caused the error
+   */
   public ProlCustomErrorException(final Term error, final Term culprit) {
     super(culprit);
     if (error == null) {
