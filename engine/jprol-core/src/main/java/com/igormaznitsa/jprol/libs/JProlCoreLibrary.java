@@ -873,10 +873,16 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     final class CallState {
       private final Term clonedGoal;
       private final JProlChoicePoint choicePoint;
+      private final boolean argumentHasUnboundVars;
 
-      private CallState(final Term clonedGoal, final JProlChoicePoint choicePoint) {
+      private CallState(
+          final Term clonedGoal,
+          final JProlChoicePoint choicePoint,
+          final boolean argumentHasUnboundVars
+      ) {
         this.clonedGoal = clonedGoal;
         this.choicePoint = choicePoint;
+        this.argumentHasUnboundVars = argumentHasUnboundVars;
       }
     }
 
@@ -885,7 +891,8 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
       final Term clonedGoal = argument.makeClone();
       state = new CallState(
           clonedGoal,
-          goal.getContext().makeChoicePoint(clonedGoal, goal.getAssociatedObject())
+          goal.getContext().makeChoicePoint(clonedGoal, goal.getAssociatedObject()),
+          argument.isUnground()
       );
       goal.setInternalObject(state);
     }
@@ -896,7 +903,8 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
       return false;
     }
 
-    final boolean result = assertUnify(argument, state.clonedGoal.makeClone());
+    final boolean result = !state.argumentHasUnboundVars
+        || assertUnify(argument, state.clonedGoal.makeClone());
     if (state.choicePoint.isCompleted()) {
       goal.resetLogicalAlternativesFlag();
     }
@@ -1111,6 +1119,7 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
         }
 
         final TermStruct newStruct = newStruct(argName, elements);
+        newStruct.setPredicateProcessor(goal.getContext().findProcessor(newStruct));
 
         return argTerm.unifyWith(newStruct);
       }
@@ -1783,41 +1792,29 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
     final Term scopeGoal = predicate.getArgumentAt(1).tryGround();
     final Term instances = predicate.getArgumentAt(2).tryGround();
 
-    final JProlChoicePoint find_goal =
-        goal.getContext().makeChoicePoint(scopeGoal.makeClone(), goal.getAssociatedObject());
+    final TermStruct clonedPair =
+        (TermStruct) newStruct(LIST_FUNCTOR, template, scopeGoal).makeClone();
+    final Term templateClone = clonedPair.getArgumentAt(0);
+    final Term goalClone = clonedPair.getArgumentAt(1);
+    templateClone.arrangeVariablesWith(goalClone);
+
+    final JProlChoicePoint findGoal =
+        goal.getContext().makeChoicePoint(goalClone, goal.getAssociatedObject());
 
     TermList result = null;
     TermList currentList = null;
 
-    while (true) {
-      final Term nextTemplate = find_goal.prove();
-
-      if (nextTemplate == null) {
-        break;
-      }
-
-      final Term templateCopy = template.makeClone();
-      final Term scopeGoalCopy = scopeGoal.makeClone();
-      templateCopy.arrangeVariablesWith(scopeGoalCopy);
-
-      assertUnify(scopeGoalCopy, nextTemplate);
-      // good, add to the list
+    while (findGoal.prove() != null) {
+      final Term collectedItem = templateClone.tryGround().makeClone();
       if (result == null) {
-        // first
-        result = newList(templateCopy.tryGround().makeClone());
+        result = newList(collectedItem);
         currentList = result;
       } else {
-        // not first
-        currentList =
-            createOrAppendToList(currentList, templateCopy.tryGround().makeClone());
+        currentList = createOrAppendToList(currentList, collectedItem);
       }
     }
 
-    if (result == null) {
-      result = NULL_LIST;
-    }
-
-    return instances.unifyWith(result);
+    return instances.unifyWith(result == null ? NULL_LIST : result);
   }
 
   @JProlPredicate(signature = "bagof/3", validate = {
@@ -1900,29 +1897,23 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
         processingGoal = theStruct.getArgumentAt(1);
       }
 
+      final TermStruct clonedPair =
+          (TermStruct) newStruct(LIST_FUNCTOR, templateTerm, processingGoal).makeClone();
+      final Term templateClone = clonedPair.getArgumentAt(0);
+      final Term goalClone = clonedPair.getArgumentAt(1);
+      templateClone.arrangeVariablesWith(goalClone);
+
       final JProlChoicePoint findGoal =
-          goal.getContext().makeChoicePoint(processingGoal.makeClone(), goal.getAssociatedObject());
+          goal.getContext().makeChoicePoint(goalClone, goal.getAssociatedObject());
 
-      while (true) {
-        final Term nextTemplate = findGoal.proveIgnoringUnknownPredicates();
-
-        if (nextTemplate == null) {
-          break;
-        }
-
-        final Term templateCopy = templateTerm.makeClone();
-        final Term scopeGoalCopy = processingGoal.makeClone();
-        templateCopy.arrangeVariablesWith(scopeGoalCopy);
-
-        assertUnify(scopeGoalCopy, nextTemplate);
+      while (findGoal.proveIgnoringUnknownPredicates() != null) {
+        final Term collectedItem = templateClone.tryGround().makeClone();
         final BagOfKey key = new BagOfKey(findGoal, excludedVars);
-        final TermList resultList;
-        if (bagOfMap.containsKey(key)) {
-          resultList = bagOfMap.get(key);
-          createOrAppendToList(resultList, templateCopy.tryGround().makeClone());
+        final TermList resultList = bagOfMap.get(key);
+        if (resultList != null) {
+          createOrAppendToList(resultList, collectedItem);
         } else {
-          resultList = newList(templateCopy.tryGround().makeClone());
-          bagOfMap.put(key, resultList);
+          bagOfMap.put(key, newList(collectedItem));
         }
       }
 
@@ -2022,29 +2013,23 @@ public final class JProlCoreLibrary extends AbstractJProlLibrary {
         processingGoal = theStruct.getArgumentAt(1);
       }
 
+      final TermStruct clonedPair =
+          (TermStruct) newStruct(LIST_FUNCTOR, template, processingGoal).makeClone();
+      final Term templateClone = clonedPair.getArgumentAt(0);
+      final Term goalClone = clonedPair.getArgumentAt(1);
+      templateClone.arrangeVariablesWith(goalClone);
+
       final JProlChoicePoint find_goal = choicePoint.getContext()
-          .makeChoicePoint(processingGoal.makeClone(), choicePoint.getAssociatedObject());
+          .makeChoicePoint(goalClone, choicePoint.getAssociatedObject());
 
-      while (true) {
-        final Term nextTemplate = find_goal.proveIgnoringUnknownPredicates();
-
-        if (nextTemplate == null) {
-          break;
-        }
-
-        final Term templateCopy = template.makeClone();
-        final Term scopeGoalCopy = processingGoal.makeClone();
-        templateCopy.arrangeVariablesWith(scopeGoalCopy);
-
-        assertUnify(scopeGoalCopy, nextTemplate);
+      while (find_goal.proveIgnoringUnknownPredicates() != null) {
+        final Term collectedItem = templateClone.tryGround().makeClone();
         final SofKey key = new SofKey(find_goal, excludedVars);
-        final TermList resultList;
-        if (preparedMap.containsKey(key)) {
-          resultList = preparedMap.get(key);
-          ProlUtils.createOrAppendToList(resultList, templateCopy.tryGround().makeClone());
+        final TermList resultList = preparedMap.get(key);
+        if (resultList != null) {
+          ProlUtils.createOrAppendToList(resultList, collectedItem);
         } else {
-          resultList = newList(templateCopy.tryGround().makeClone());
-          preparedMap.put(key, resultList);
+          preparedMap.put(key, newList(collectedItem));
         }
       }
 

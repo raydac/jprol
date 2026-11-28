@@ -22,42 +22,45 @@ import com.igormaznitsa.jprol.data.Terms;
 import com.igormaznitsa.jprol.kbase.IteratorType;
 import com.igormaznitsa.jprol.kbase.inmemory.items.InMemoryItem;
 import com.igormaznitsa.jprol.utils.CloseableIterator;
-import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
 
 public final class InMemoryClauseIterator implements CloseableIterator<TermStruct> {
 
-  static final CloseableIterator<TermStruct> EMPTY_CLAUSE_ITERATOR =
-      new CloseableIterator<>() {
-        @Override
-        public void close() {
-        }
+  static final InMemoryClauseIterator EMPTY_CLAUSE_ITERATOR = new InMemoryClauseIterator();
 
-        @Override
-        public boolean hasNext() {
-          return false;
-        }
-
-        @Override
-        public TermStruct next() {
-          throw new NoSuchElementException();
-        }
-      };
-
-  private final Iterator<InMemoryItem> iterator;
+  private final InMemoryItem[] items;
+  private final Term[] firstArgForms;
+  private final int[] primaryIndices;
+  private final int[] wildcardIndices;
   private final Term search;
   private final Term headPattern;
   private final Term bodyPattern;
+  private final Term queryFirstArg;
   private final IteratorType type;
+  private int primaryPos;
+  private int wildcardPos;
   private InMemoryItem next;
+
+  private InMemoryClauseIterator() {
+    this.items = FirstArgIndex.EMPTY_ITEMS;
+    this.firstArgForms = null;
+    this.primaryIndices = null;
+    this.wildcardIndices = null;
+    this.search = Terms.FALSE;
+    this.headPattern = Terms.FALSE;
+    this.bodyPattern = null;
+    this.queryFirstArg = null;
+    this.type = IteratorType.ANY;
+    this.next = null;
+  }
 
   public InMemoryClauseIterator(
       final IteratorType type,
       final List<InMemoryItem> list,
       final TermStruct search
   ) {
-    this(type, list.iterator(), search);
+    this(type, list.toArray(FirstArgIndex.EMPTY_ITEMS), null, search);
   }
 
   public InMemoryClauseIterator(
@@ -65,29 +68,107 @@ public final class InMemoryClauseIterator implements CloseableIterator<TermStruc
       final List<InMemoryItem> list,
       final Term search
   ) {
-    this(type, list.iterator(), search);
+    this(type, list.toArray(FirstArgIndex.EMPTY_ITEMS), null, search);
   }
 
   InMemoryClauseIterator(
       final IteratorType type,
-      final Iterator<InMemoryItem> items,
+      final InMemoryItem[] items,
+      final Term[] firstArgForms,
       final Term search
   ) {
+    this.items = items;
+    this.firstArgForms = firstArgForms;
+    this.primaryIndices = null;
+    this.wildcardIndices = null;
     this.search = search;
     final TermStruct clause = asRule(search);
     this.headPattern = clause == null ? search : clause.getArgumentAt(0);
     this.bodyPattern = clause == null ? null : clause.getArgumentAt(1);
+    this.queryFirstArg = FirstArgIndex.extractFirstArgForm(this.headPattern);
     this.type = type;
-    this.iterator = items;
-    this.next = this.findNext();
+    this.next = this.findNextLinear();
   }
 
-  private static TermStruct asRule(final Term query) {
+  InMemoryClauseIterator(
+      final IteratorType type,
+      final InMemoryItem[] items,
+      final Term[] firstArgForms,
+      final Term search,
+      final Term headPattern,
+      final Term bodyPattern,
+      final Term queryFirstArg,
+      final InMemoryItem firstMatch,
+      final int nextCursor
+  ) {
+    this.items = items;
+    this.firstArgForms = firstArgForms;
+    this.primaryIndices = null;
+    this.wildcardIndices = null;
+    this.search = search;
+    this.headPattern = headPattern;
+    this.bodyPattern = bodyPattern;
+    this.queryFirstArg = queryFirstArg;
+    this.type = type;
+    this.primaryPos = nextCursor;
+    this.next = firstMatch;
+  }
+
+  InMemoryClauseIterator(
+      final IteratorType type,
+      final InMemoryItem[] items,
+      final int[] primaryIndices,
+      final int[] wildcardIndices,
+      final Term search,
+      final Term headPattern,
+      final Term bodyPattern,
+      final InMemoryItem firstMatch,
+      final int primaryPos,
+      final int wildcardPos
+  ) {
+    this.items = items;
+    this.firstArgForms = null;
+    this.primaryIndices = primaryIndices;
+    this.wildcardIndices = wildcardIndices;
+    this.search = search;
+    this.headPattern = headPattern;
+    this.bodyPattern = bodyPattern;
+    this.queryFirstArg = null;
+    this.type = type;
+    this.primaryPos = primaryPos;
+    this.wildcardPos = wildcardPos;
+    this.next = firstMatch;
+  }
+
+  static TermStruct asRule(final Term query) {
     if (!(query instanceof TermStruct)) {
       return null;
     }
     final TermStruct struct = (TermStruct) query;
     return struct.isClause() && struct.getArity() == 2 ? struct : null;
+  }
+
+  static boolean matchesBody(final InMemoryItem item, final Term bodyPattern) {
+    if (bodyPattern == null) {
+      return true;
+    }
+    final Term storedBody = item.isBodyPresented()
+        ? item.getClause().getArgumentAt(1)
+        : Terms.TRUE;
+    return storedBody.isUnifiableWith(bodyPattern);
+  }
+
+  static boolean acceptsType(final IteratorType type, final InMemoryItem item) {
+    switch (type) {
+      case ANY:
+        return true;
+      case FACTS:
+        return item.isFact();
+      case RULES:
+        return item.isRule();
+      default:
+        throw new Error("Unexpected type: " + type);
+    }
   }
 
   @Override
@@ -101,59 +182,93 @@ public final class InMemoryClauseIterator implements CloseableIterator<TermStruc
 
   @Override
   public void close() {
-
   }
 
   private InMemoryItem findNext() {
-    if (!this.iterator.hasNext()) {
+    return this.primaryIndices != null ? this.findNextIndexed() : this.findNextLinear();
+  }
+
+  private InMemoryItem findNextLinear() {
+    final InMemoryItem[] localItems = this.items;
+    final int len = localItems.length;
+    if (this.primaryPos >= len) {
       return null;
     }
 
-    final Term queryFirstArg = FirstArgIndex.queryFirstArgForm(this.headPattern);
+    final Term qArg = this.queryFirstArg;
+    final Term[] forms = this.firstArgForms;
     if (this.type == IteratorType.ANY && this.bodyPattern == null) {
-      while (this.iterator.hasNext()) {
-        final InMemoryItem nextItem = this.iterator.next();
-        if (!FirstArgIndex.incompatibleWithQueryFirstArg(nextItem.getHead(), queryFirstArg)
-            && nextItem.matches(this.headPattern)) {
-          return nextItem;
+      while (this.primaryPos < len) {
+        final int idx = this.primaryPos++;
+        final InMemoryItem candidate = localItems[idx];
+        final Term cArg = forms != null
+            ? forms[idx]
+            : (qArg == null ? null : FirstArgIndex.extractFirstArgForm(candidate.getHead()));
+        if (!FirstArgIndex.keysReject(cArg, qArg) && candidate.matches(this.headPattern)) {
+          return candidate;
         }
       }
       return null;
     }
 
-    while (this.iterator.hasNext()) {
-      final InMemoryItem nextItem = this.iterator.next();
-      if (this.accepts(nextItem)
-          && !FirstArgIndex.incompatibleWithQueryFirstArg(nextItem.getHead(), queryFirstArg)
-          && nextItem.matches(this.headPattern)
-          && this.matchesBody(nextItem)) {
-        return nextItem;
+    while (this.primaryPos < len) {
+      final int idx = this.primaryPos++;
+      final InMemoryItem candidate = localItems[idx];
+      if (!acceptsType(this.type, candidate)) {
+        continue;
+      }
+      final Term cArg = forms != null
+          ? forms[idx]
+          : (qArg == null ? null : FirstArgIndex.extractFirstArgForm(candidate.getHead()));
+      if (!FirstArgIndex.keysReject(cArg, qArg)
+          && candidate.matches(this.headPattern)
+          && matchesBody(candidate, this.bodyPattern)) {
+        return candidate;
       }
     }
     return null;
   }
 
-  private boolean matchesBody(final InMemoryItem item) {
-    if (this.bodyPattern == null) {
-      return true;
-    }
-    final Term storedBody = item.isBodyPresented()
-        ? item.getClause().getArgumentAt(1)
-        : Terms.TRUE;
-    return storedBody.isUnifiableWith(this.bodyPattern);
-  }
+  private InMemoryItem findNextIndexed() {
+    final int[] left = this.primaryIndices;
+    final int[] right = this.wildcardIndices;
+    final int leftLen = left.length;
+    final int rightLen = right.length;
+    final InMemoryItem[] localItems = this.items;
 
-  private boolean accepts(final InMemoryItem item) {
-    switch (this.type) {
-      case ANY:
-        return true;
-      case FACTS:
-        return item.isFact();
-      case RULES:
-        return item.isRule();
-      default:
-        throw new Error("Unexpected type: " + this.type);
+    if (this.type == IteratorType.ANY && this.bodyPattern == null) {
+      while (this.primaryPos < leftLen || this.wildcardPos < rightLen) {
+        final int itemIdx;
+        if (this.wildcardPos >= rightLen
+            || (this.primaryPos < leftLen && left[this.primaryPos] < right[this.wildcardPos])) {
+          itemIdx = left[this.primaryPos++];
+        } else {
+          itemIdx = right[this.wildcardPos++];
+        }
+        final InMemoryItem candidate = localItems[itemIdx];
+        if (candidate.matches(this.headPattern)) {
+          return candidate;
+        }
+      }
+      return null;
     }
+
+    while (this.primaryPos < leftLen || this.wildcardPos < rightLen) {
+      final int itemIdx;
+      if (this.wildcardPos >= rightLen
+          || (this.primaryPos < leftLen && left[this.primaryPos] < right[this.wildcardPos])) {
+        itemIdx = left[this.primaryPos++];
+      } else {
+        itemIdx = right[this.wildcardPos++];
+      }
+      final InMemoryItem candidate = localItems[itemIdx];
+      if (acceptsType(this.type, candidate)
+          && candidate.matches(this.headPattern)
+          && matchesBody(candidate, this.bodyPattern)) {
+        return candidate;
+      }
+    }
+    return null;
   }
 
   InMemoryItem nextItem() {

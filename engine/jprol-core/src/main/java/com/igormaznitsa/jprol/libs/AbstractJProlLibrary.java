@@ -110,7 +110,11 @@ public abstract class AbstractJProlLibrary {
       }
       if (thatTerm.getTermType() == STRUCT) {
         final TermStruct struct = (TermStruct) thatTerm;
-        final PredicateInvoker processor = struct.getPredicateProcessor();
+        PredicateInvoker processor = struct.getPredicateProcessor();
+        if (processor == null) {
+          processor = choicePoint.getContext().findProcessor(struct);
+          struct.setPredicateProcessor(processor);
+        }
         if (processor.isEvaluable()) {
           return (NumericTerm) processor.executeEvaluable(choicePoint, struct);
         }
@@ -260,10 +264,8 @@ public abstract class AbstractJProlLibrary {
   }
 
   public List<PredicateInvoker> findAllPredicateInvokersForSignature(final String signature) {
-    return this.predicateMethodsMap.entrySet().stream()
-        .filter(e -> e.getKey().equals(signature))
-        .map(Map.Entry::getValue)
-        .collect(Collectors.toList());
+    final PredicateInvoker found = this.predicateMethodsMap.get(signature);
+    return found == null ? List.of() : List.of(found);
   }
 
   public List<TermStruct> findAllForPredicateIndicator(final Term predicateIndicator) {

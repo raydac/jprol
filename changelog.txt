@@ -1,4 +1,8 @@
 4.0.1-SNAPSHOT
+    - faster proving, solution collection (`findall/3`, `bagof/3`, `setof/3`), and smaller memory footprint per context and choice point
+    - `asserta/1` and `assertz/1` keep asserted variable values across caller backtracking
+    - copied and `async/1`/`fork/1` contexts preserve library override priority order and interrupt cancelled tasks promptly
+    - structures built through `Terms.newStruct` or `functor/3` resolve built-in predicates and arithmetic expressions
     - trace reports call, exit, redo, and failure, and the trace window shows grounded variables
     - `length/2` counts elements of a list whose tail is already bound
     - a quoted predicate name such as `'foo'/2` is accepted as `foo/2`

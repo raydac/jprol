@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 public class LazySynchronizedMap<K, V> implements Map<K, V> {
   private final Supplier<Map<K, V>> supplier;
   private final ReentrantLock locker = new ReentrantLock();
-  private Map<K, V> map;
+  private volatile Map<K, V> map;
 
   public LazySynchronizedMap() {
     this(HashMap::new);
@@ -37,6 +37,9 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
 
   @Override
   public void forEach(final BiConsumer<? super K, ? super V> action) {
+    if (this.map == null) {
+      return;
+    }
     this.locker.lock();
     try {
       if (this.map != null) {
@@ -49,6 +52,9 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
 
   @Override
   public void replaceAll(final BiFunction<? super K, ? super V, ? extends V> function) {
+    if (this.map == null) {
+      return;
+    }
     this.locker.lock();
     try {
       if (this.map != null) {
@@ -60,7 +66,10 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
   }
 
   @Override
-  public V getOrDefault(Object key, V defaultValue) {
+  public V getOrDefault(final Object key, final V defaultValue) {
+    if (this.map == null) {
+      return defaultValue;
+    }
     this.locker.lock();
     try {
       return this.map == null ? defaultValue : this.map.getOrDefault(key, defaultValue);
@@ -83,7 +92,10 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
   }
 
   @Override
-  public boolean remove(Object key, Object value) {
+  public boolean remove(final Object key, final Object value) {
+    if (this.map == null) {
+      return false;
+    }
     this.locker.lock();
     try {
       return this.map != null && this.map.remove(key, value);
@@ -93,12 +105,15 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
   }
 
   @Override
-  public boolean replace(K key, V oldValue, V newValue) {
+  public boolean replace(final K key, final V oldValue, final V newValue) {
     return Map.super.replace(key, oldValue, newValue);
   }
 
   @Override
   public V replace(final K key, final V value) {
+    if (this.map == null) {
+      return null;
+    }
     this.locker.lock();
     try {
       return this.map == null ? null : this.map.replace(key, value);
@@ -123,6 +138,9 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
   @Override
   public V computeIfPresent(final K key,
                             final BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
+    if (this.map == null) {
+      return null;
+    }
     this.locker.lock();
     try {
       return this.map == null ? null : this.map.computeIfPresent(key, remappingFunction);
@@ -161,6 +179,9 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
 
   @Override
   public int size() {
+    if (this.map == null) {
+      return 0;
+    }
     this.locker.lock();
     try {
       return this.map == null ? 0 : this.map.size();
@@ -171,6 +192,9 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
 
   @Override
   public boolean isEmpty() {
+    if (this.map == null) {
+      return true;
+    }
     this.locker.lock();
     try {
       return this.map == null || this.map.isEmpty();
@@ -181,6 +205,9 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
 
   @Override
   public boolean containsKey(final Object key) {
+    if (this.map == null) {
+      return false;
+    }
     this.locker.lock();
     try {
       return this.map != null && this.map.containsKey(key);
@@ -191,6 +218,9 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
 
   @Override
   public boolean containsValue(final Object value) {
+    if (this.map == null) {
+      return false;
+    }
     this.locker.lock();
     try {
       return this.map != null && this.map.containsValue(value);
@@ -201,6 +231,9 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
 
   @Override
   public V get(final Object key) {
+    if (this.map == null) {
+      return null;
+    }
     this.locker.lock();
     try {
       return this.map == null ? null : this.map.get(key);
@@ -210,7 +243,7 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
   }
 
   @Override
-  public V put(K key, V value) {
+  public V put(final K key, final V value) {
     this.locker.lock();
     try {
       if (this.map == null) {
@@ -223,7 +256,10 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
   }
 
   @Override
-  public V remove(Object key) {
+  public V remove(final Object key) {
+    if (this.map == null) {
+      return null;
+    }
     this.locker.lock();
     try {
       return this.map == null ? null : this.map.remove(key);
@@ -233,8 +269,8 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
   }
 
   @Override
-  public void putAll(Map<? extends K, ? extends V> m) {
-    if (m.isEmpty()) {
+  public void putAll(final Map<? extends K, ? extends V> source) {
+    if (source.isEmpty()) {
       return;
     }
     this.locker.lock();
@@ -242,7 +278,7 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
       if (this.map == null) {
         this.map = this.supplier.get();
       }
-      this.map.putAll(m);
+      this.map.putAll(source);
     } finally {
       this.locker.unlock();
     }
@@ -250,6 +286,9 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
 
   @Override
   public void clear() {
+    if (this.map == null) {
+      return;
+    }
     this.locker.lock();
     try {
       if (this.map != null) {
@@ -263,6 +302,9 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
 
   @Override
   public Set<K> keySet() {
+    if (this.map == null) {
+      return Set.of();
+    }
     this.locker.lock();
     try {
       return this.map == null ? Set.of() : new HashSet<>(this.map.keySet());
@@ -273,6 +315,9 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
 
   @Override
   public Collection<V> values() {
+    if (this.map == null) {
+      return List.of();
+    }
     this.locker.lock();
     try {
       return this.map == null ? List.of() : new ArrayList<>(this.map.values());
@@ -283,6 +328,9 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
 
   @Override
   public Set<Map.Entry<K, V>> entrySet() {
+    if (this.map == null) {
+      return Set.of();
+    }
     this.locker.lock();
     try {
       if (this.map == null) {
@@ -297,21 +345,17 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
   }
 
   public boolean isInstantiated() {
-    this.locker.lock();
-    try {
-      return this.map.isEmpty();
-    } finally {
-      this.locker.unlock();
-    }
+    return this.map != null;
   }
 
   public Map<K, V> getMap(final boolean forceSupply) {
+    if (!forceSupply && this.map == null) {
+      return Map.of();
+    }
     this.locker.lock();
     try {
-      if (this.map == null) {
-        if (forceSupply) {
-          this.map = this.supplier.get();
-        }
+      if (this.map == null && forceSupply) {
+        this.map = this.supplier.get();
       }
       return this.map == null ? Map.of() : this.map;
     } finally {
@@ -321,6 +365,9 @@ public class LazySynchronizedMap<K, V> implements Map<K, V> {
 
   @Override
   public String toString() {
+    if (this.map == null) {
+      return Map.of().toString();
+    }
     this.locker.lock();
     try {
       return this.map == null ? Map.of().toString() : this.map.toString();

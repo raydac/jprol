@@ -34,8 +34,8 @@ import com.igormaznitsa.jprol.data.CompoundTerm;
 import com.igormaznitsa.jprol.data.NumericTerm;
 import com.igormaznitsa.jprol.data.SourcePosition;
 import com.igormaznitsa.jprol.data.Term;
-import com.igormaznitsa.jprol.data.TermDouble;
 import com.igormaznitsa.jprol.data.TermStruct;
+import com.igormaznitsa.jprol.data.TermType;
 import com.igormaznitsa.jprol.data.TermVar;
 import com.igormaznitsa.jprol.exceptions.ProlChoicePointInterruptedException;
 import com.igormaznitsa.jprol.exceptions.ProlChoicePointStackOverflowException;
@@ -70,22 +70,27 @@ public final class JProlChoicePoint implements Comparator<Term> {
   private static final int RS_FAIL = 2;
   private static final int RS_TAIL_CALL = 3;
 
-  private final Term rootGroundedGoal;
+  private static final int FLAG_VERIFY = 1;
+  private static final int FLAG_TRACE = 1 << 1;
+  private static final int FLAG_SNAPSHOT_INITIALIZED = 1 << 2;
+  private static final int FLAG_HAS_ALTERNATIVES = 1 << 3;
+  private static final int FLAG_NEEDS_SNAPSHOT_RESET = 1 << 4;
+  private static final int FLAG_CUT_ACTIVATED = 1 << 5;
+  private static final int FLAG_PROPAGATES_CUT = 1 << 6;
+  private static final int FLAG_FIRST_RESOLVE_CALL = 1 << 7;
+  private static final int FLAG_PROVE_STACK_IN_USE = 1 << 8;
+  private static final int MASK_ACTIVE_CALLER_CUT = FLAG_CUT_ACTIVATED | FLAG_PROPAGATES_CUT;
+
   private final JProlContext context;
   private final JProlChoicePoint rootChoicePoint;
-  private final Term goalTerm;
-  private final boolean verify;
-  private final boolean trace;
   private final Object associatedObject;
 
+  private int flags;
+  private Term rootGroundedGoal;
+  private Term goalTerm;
   private VariableStateSnapshot varSnapshot;
-  private boolean snapshotInitialized;
   private Map<String, TermVar> variables;
   private ProveStack reusableProveStack;
-  private BiConsumer<String, Term> notifyingUndefinedConsumer;
-  private boolean proveStackInUse;
-  private boolean hasAlternatives;
-  private boolean needsSnapshotReset;
   private Object internalAuxiliaryObject;
   private JProlChoicePoint prevCp;
   private JProlChoicePoint parentCp;
@@ -95,9 +100,6 @@ public final class JProlChoicePoint implements Comparator<Term> {
   private Term nextAndTerm;
   private Term nextAndTermForNextGoal;
   private Iterator<TermStruct> clauseIterator;
-  private boolean cutActivated;
-  private boolean propagatesCutToCaller = true;
-  private boolean firstResolveCall = true;
 
   private JProlChoicePoint(
       final JProlContext context,
@@ -112,15 +114,21 @@ public final class JProlChoicePoint implements Comparator<Term> {
   ) {
     this.internalAuxiliaryObject = internalAuxiliaryObject;
     this.associatedObject = associatedObject;
-    this.hasAlternatives = true;
-    this.verify = verify;
-    this.trace = trace;
     this.rootChoicePoint = rootChoicePoint == null ? this : rootChoicePoint;
-    this.goalTerm = goal.getTermType() == ATOM ? newStruct(goal) : goal;
+    final TermType rawGoalType = goal.getTermType();
+    this.goalTerm = rawGoalType == ATOM ? newStruct(goal) : goal;
     this.context = context;
 
-    final Term grounded = goal.tryGround();
-    if (this.verify && grounded.getTermType() != STRUCT) {
+    int initialFlags = FLAG_HAS_ALTERNATIVES | FLAG_PROPAGATES_CUT | FLAG_FIRST_RESOLVE_CALL;
+    if (verify) {
+      initialFlags |= FLAG_VERIFY;
+    }
+    if (trace) {
+      initialFlags |= FLAG_TRACE;
+    }
+
+    final Term grounded = rawGoalType == STRUCT ? goal : goal.tryGround();
+    if (verify && grounded.getTermType() != STRUCT) {
       ProlAssertions.assertCallable(grounded);
     }
 
@@ -128,25 +136,30 @@ public final class JProlChoicePoint implements Comparator<Term> {
       this.rootGroundedGoal = grounded.getTermType() == ATOM ? null : grounded;
       if (internalSubGoal) {
         this.varSnapshot = null;
-        this.snapshotInitialized = grounded.getTermType() == ATOM;
-        this.needsSnapshotReset = false;
+        if (grounded.getTermType() == ATOM) {
+          initialFlags |= FLAG_SNAPSHOT_INITIALIZED;
+        }
       } else {
         this.varSnapshot = grounded.getTermType() == ATOM
             ? null
             : VariableStateSnapshot.ofRoot(grounded, variableMap);
-        this.snapshotInitialized = true;
-        this.needsSnapshotReset = this.varSnapshot != null;
+        initialFlags |= FLAG_SNAPSHOT_INITIALIZED;
+        if (this.varSnapshot != null && this.varSnapshot.hasPredefinedValues()) {
+          initialFlags |= FLAG_NEEDS_SNAPSHOT_RESET;
+        }
       }
       this.parentCp = this;
       this.prevCp = null;
     } else {
       this.rootGroundedGoal = null;
       this.varSnapshot = null;
-      this.snapshotInitialized = grounded.getTermType() == ATOM;
-      this.needsSnapshotReset = false;
+      if (grounded.getTermType() == ATOM) {
+        initialFlags |= FLAG_SNAPSHOT_INITIALIZED;
+      }
       this.prevCp = rootChoicePoint.parentCp;
       rootChoicePoint.parentCp = this;
     }
+    this.flags = initialFlags;
   }
 
   JProlChoicePoint(
@@ -168,12 +181,44 @@ public final class JProlChoicePoint implements Comparator<Term> {
     );
   }
 
+  static boolean executeIfThenFast(final JProlChoicePoint goal, final TermStruct predicate) {
+    final Term rawCondition = predicate.getArgumentAt(0);
+    if (!goal.isTrace() && !goal.context.isTrace()) {
+      final Term groundedCondition = rawCondition.tryGround();
+      if (groundedCondition.getTermType() == STRUCT) {
+        final TermStruct condStruct = (TermStruct) groundedCondition;
+        final PredicateInvoker invoker = goal.findProcessorInLibraries(condStruct);
+        if (invoker.isPureDeterministicTest()) {
+          if (invoker.execute(goal, condStruct)) {
+            final JProlChoicePoint thenPart =
+                goal.replaceLastGoalAtChain(predicate.getArgumentAt(1));
+            goal.retainChoicesOutsideIfThen(thenPart);
+            return true;
+          }
+          goal.resetLogicalAlternativesFlag();
+          return false;
+        }
+      }
+    }
+
+    final JProlChoicePoint leftSubbranch =
+        goal.context.makeChoicePoint(rawCondition, goal.associatedObject);
+    if (leftSubbranch.prove() != null) {
+      final JProlChoicePoint thenPart = goal.replaceLastGoalAtChain(predicate.getArgumentAt(1));
+      goal.retainChoicesOutsideIfThen(thenPart);
+      return true;
+    }
+    goal.resetLogicalAlternativesFlag();
+    return false;
+  }
+
   private static void traceCallOrRedo(final JProlChoicePoint goal) {
     if (isTraceControlConnective(goal.goalTerm)) {
       return;
     }
-    final TraceEvent event = goal.firstResolveCall ? CALL : REDO;
-    goal.firstResolveCall = false;
+    final boolean isFirst = (goal.flags & FLAG_FIRST_RESOLVE_CALL) != 0;
+    goal.flags &= ~FLAG_FIRST_RESOLVE_CALL;
+    final TraceEvent event = isFirst ? CALL : REDO;
     goal.context.fireTraceEvent(event, goal);
   }
 
@@ -200,7 +245,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
       return false;
     }
     final String name = struct.getFunctor().getText();
-    return ",".equals(name) || ";".equals(name);
+    return name.length() == 1 && (name.charAt(0) == ',' || name.charAt(0) == ';');
   }
 
   private static boolean isConjunctionStruct(final Term term) {
@@ -208,21 +253,11 @@ public final class JProlChoicePoint implements Comparator<Term> {
       return false;
     }
     final TermStruct struct = (TermStruct) term;
-    return struct.getArity() == 2 && ",".equals(struct.getFunctor().getText());
-  }
-
-  private static void replaceTopFrameForTailCall(
-      final ProveStack proveStack,
-      final JProlChoicePoint activeSelf,
-      final JProlChoicePoint replacement
-  ) {
-    final JProlChoicePoint parentGoal = proveStack.frameAt(proveStack.size() - 2).pendingResumeGoal;
-    if (activeSelf.cutActivated && activeSelf.propagatesCutToCaller) {
-      parentGoal.clauseIterator = null;
+    if (struct.getArity() != 2) {
+      return false;
     }
-    replacement.propagatesCutToCaller = false;
-    parentGoal.nextCp = replacement;
-    proveStack.replaceTopChoicePoint(replacement);
+    final String name = struct.getFunctor().getText();
+    return name.length() == 1 && name.charAt(0) == ',';
   }
 
   private static void propagateCutAndTryCollapseParent(
@@ -242,16 +277,16 @@ public final class JProlChoicePoint implements Comparator<Term> {
     }
 
     parentGoal.clauseIterator = null;
-    activeSelf.propagatesCutToCaller = false;
+    activeSelf.flags &= ~FLAG_PROPAGATES_CUT;
 
-    if (cpResult == CP_FAIL || stackSize < 3 || activeSelf != root || activeSelf.trace) {
+    if (cpResult == CP_FAIL || stackSize < 3 || activeSelf != root || activeSelf.isTrace()) {
       return;
     }
 
     final JProlChoicePoint parentSelf = parentFrame.choicePoint;
     final JProlChoicePoint parentRoot = parentSelf.rootChoicePoint;
     if (parentSelf != parentRoot
-        || parentSelf.trace
+        || parentSelf.isTrace()
         || parentGoal != parentRoot.parentCp
         || parentGoal.nextAndTerm != null
         || parentGoal.nextAndTermForNextGoal != null
@@ -260,7 +295,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
     }
 
     final JProlChoicePoint grandParentGoal = proveStack.frameAt(stackSize - 3).pendingResumeGoal;
-    if (parentSelf.cutActivated && parentSelf.propagatesCutToCaller) {
+    if (parentSelf.hasPendingCallerCut()) {
       grandParentGoal.clauseIterator = null;
     }
     if (parentGoal.thisConnector != null
@@ -271,6 +306,55 @@ public final class JProlChoicePoint implements Comparator<Term> {
     proveStack.collapseParentWithTop(activeSelf);
   }
 
+  private static void replaceTopFrameForTailCall(
+      final ProveStack proveStack,
+      final JProlChoicePoint activeSelf,
+      final JProlChoicePoint replacement
+  ) {
+    final JProlChoicePoint parentGoal = proveStack.frameAt(proveStack.size() - 2).pendingResumeGoal;
+    if (activeSelf.hasPendingCallerCut()) {
+      parentGoal.clauseIterator = null;
+    }
+    replacement.flags &= ~FLAG_PROPAGATES_CUT;
+    parentGoal.nextCp = replacement;
+    proveStack.replaceTopChoicePoint(replacement);
+  }
+
+  boolean proveIsolatedOnce(
+      final Term groundedArg,
+      final boolean propagateAssociatedObject,
+      final boolean ignoreUnknown,
+      final boolean rollbackOnSuccess
+  ) {
+    if (!this.isTrace() && !this.context.isTrace() && groundedArg.getTermType() == STRUCT) {
+      final TermStruct subStruct = (TermStruct) groundedArg;
+      final PredicateInvoker invoker = this.findProcessorInLibraries(subStruct);
+      if (invoker.isPureDeterministicTest()) {
+        return invoker.execute(this, subStruct);
+      }
+    }
+
+    final JProlChoicePoint subGoal = this.context.makeChoicePoint(
+        groundedArg,
+        propagateAssociatedObject ? this.associatedObject : null
+    );
+    final boolean proved = (ignoreUnknown
+        ? subGoal.proveIgnoringUnknownPredicates()
+        : subGoal.prove()) != null;
+    if (rollbackOnSuccess && proved) {
+      subGoal.discardBindings();
+    }
+    return proved;
+  }
+
+  private boolean hasAlternativesFlag() {
+    return (this.flags & FLAG_HAS_ALTERNATIVES) != 0;
+  }
+
+  private boolean hasPendingCallerCut() {
+    return (this.flags & MASK_ACTIVE_CALLER_CUT) == MASK_ACTIVE_CALLER_CUT;
+  }
+
   private JProlChoicePoint createChildChoicePoint(final Term goal) {
     return new JProlChoicePoint(
         this.context,
@@ -278,8 +362,8 @@ public final class JProlChoicePoint implements Comparator<Term> {
         null,
         this.associatedObject,
         this.rootChoicePoint,
-        this.trace,
-        this.verify,
+        this.isTrace(),
+        this.isVerify(),
         null,
         true
     );
@@ -292,24 +376,20 @@ public final class JProlChoicePoint implements Comparator<Term> {
         null,
         this.associatedObject,
         null,
-        this.trace,
-        this.verify,
+        this.isTrace(),
+        this.isVerify(),
         null,
         true
     );
   }
 
-  private ProveStack newProveStack() {
-    return new ProveStack(this.context.getMaxProveStackDepth());
-  }
-
   private void ensureVarSnapshot() {
-    if (this.snapshotInitialized) {
+    if ((this.flags & FLAG_SNAPSHOT_INITIALIZED) != 0) {
       return;
     }
-    this.snapshotInitialized = true;
+    this.flags |= FLAG_SNAPSHOT_INITIALIZED;
     JProlChoicePoint ancestor = this.prevCp;
-    while (ancestor != null && !ancestor.snapshotInitialized) {
+    while (ancestor != null && (ancestor.flags & FLAG_SNAPSHOT_INITIALIZED) == 0) {
       ancestor = ancestor.prevCp;
     }
     if (ancestor != null) {
@@ -318,7 +398,8 @@ public final class JProlChoicePoint implements Comparator<Term> {
           : ancestor.varSnapshot.snapshotCurrentState();
       return;
     }
-    if (this != this.rootChoicePoint && this.rootChoicePoint.snapshotInitialized) {
+    if (this != this.rootChoicePoint
+        && (this.rootChoicePoint.flags & FLAG_SNAPSHOT_INITIALIZED) != 0) {
       this.varSnapshot = this.rootChoicePoint.varSnapshot == null
           ? null
           : this.rootChoicePoint.varSnapshot.snapshotCurrentState();
@@ -333,7 +414,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
   private boolean hasNoPriorAlternatives() {
     JProlChoicePoint cursor = this.prevCp;
     while (cursor != null) {
-      if (cursor.hasAlternatives) {
+      if (cursor.hasAlternativesFlag()) {
         return false;
       }
       cursor = cursor.prevCp;
@@ -349,7 +430,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
   ) {
     return proveStack.size() >= 2
         && activeSelf == root
-        && !activeSelf.trace
+        && !activeSelf.isTrace()
         && this == root.parentCp
         && this.nextAndTerm == null
         && this.nextAndTermForNextGoal == null
@@ -368,16 +449,16 @@ public final class JProlChoicePoint implements Comparator<Term> {
   }
 
   private void clearAlternativesAndPrev() {
-    this.hasAlternatives = false;
+    this.flags &= ~FLAG_HAS_ALTERNATIVES;
     this.prevCp = null;
   }
 
   public boolean isTrace() {
-    return this.trace;
+    return (this.flags & FLAG_TRACE) != 0;
   }
 
   public boolean isVerify() {
-    return this.verify;
+    return (this.flags & FLAG_VERIFY) != 0;
   }
 
   public Map<String, Term> findAllGroundedVars() {
@@ -483,38 +564,36 @@ public final class JProlChoicePoint implements Comparator<Term> {
     if (this.context.isDisposed()) {
       throw new ProlHaltExecutionException("Context disposed", 0, SourcePosition.UNKNOWN);
     }
-    if (this.notifyingUndefinedConsumer == null) {
-      this.notifyingUndefinedConsumer =
-          (s, t) -> this.context.notifyAboutUndefinedPredicate(this, s, t);
-    }
-    return this.proveWithReusableStack(this.notifyingUndefinedConsumer);
+    return this.proveWithPooledStack(true);
   }
 
   public Term proveIgnoringUnknownPredicates() {
-    return this.proveWithReusableStack(NULL_UNDEFINED_PREDICATE_CONSUMER);
+    return this.proveWithPooledStack(false);
   }
 
-  private Term proveWithReusableStack(final BiConsumer<String, Term> unknownPredicateConsumer) {
+  private Term proveWithPooledStack(final boolean notifyUnknownPredicates) {
     final ProveStack stack;
     final boolean borrowedReusable;
-    if (!this.proveStackInUse) {
+    if ((this.flags & FLAG_PROVE_STACK_IN_USE) == 0) {
       if (this.reusableProveStack == null) {
-        this.reusableProveStack = this.newProveStack();
+        this.reusableProveStack = new ProveStack(this.context.getMaxProveStackDepth());
       }
-      this.proveStackInUse = true;
+      this.flags |= FLAG_PROVE_STACK_IN_USE;
       borrowedReusable = true;
       stack = this.reusableProveStack;
     } else {
       borrowedReusable = false;
-      stack = this.newProveStack();
+      stack = new ProveStack(this.context.getMaxProveStackDepth());
     }
-
     try {
-      return this.proveNext(unknownPredicateConsumer, stack);
+      final BiConsumer<String, Term> consumer = notifyUnknownPredicates
+          ? stack.getUnknownPredicateReporter()
+          : NULL_UNDEFINED_PREDICATE_CONSUMER;
+      return this.proveNext(consumer, stack);
     } finally {
       stack.clear();
       if (borrowedReusable) {
-        this.proveStackInUse = false;
+        this.flags &= ~FLAG_PROVE_STACK_IN_USE;
       }
     }
   }
@@ -550,8 +629,8 @@ public final class JProlChoicePoint implements Comparator<Term> {
           if (goalToProcess == null) {
             break mainWhile;
           }
-          if (!goalToProcess.hasAlternatives) {
-            if (goalToProcess.trace) {
+          if (!goalToProcess.hasAlternativesFlag()) {
+            if (goalToProcess.isTrace()) {
               traceFail(goalToProcess);
             }
             root.parentCp = goalToProcess.prevCp;
@@ -560,33 +639,34 @@ public final class JProlChoicePoint implements Comparator<Term> {
         }
 
         try {
-          if (!resumeAfterSubgoal && goalToProcess.trace) {
+          if (!resumeAfterSubgoal && goalToProcess.isTrace()) {
             traceCallOrRedo(goalToProcess);
           }
           int cpResult = CP_FAIL;
           boolean internalLoop = true;
+          boolean firstIteration = true;
 
           while (internalLoop) {
-            if (ctx.isDisposed()) {
+            if (!firstIteration && ctx.isDisposed()) {
               throw new ProlChoicePointInterruptedException("context disposed", goalToProcess);
             }
+            firstIteration = false;
 
-            if (goalToProcess.needsSnapshotReset) {
+            if ((goalToProcess.flags & FLAG_NEEDS_SNAPSHOT_RESET) != 0) {
               if (goalToProcess.varSnapshot != null) {
                 goalToProcess.varSnapshot.resetToState();
               }
             } else {
-              goalToProcess.needsSnapshotReset = true;
+              goalToProcess.flags |= FLAG_NEEDS_SNAPSHOT_RESET;
             }
 
-            final ProveStackFrame innerTop = proveStack.peek();
-            if (innerTop.subgoalOutcomePending) {
-              goalToProcess = innerTop.pendingResumeGoal;
-              final Term solvedTerm = innerTop.pendingSubgoalResult;
-              innerTop.clearOutcome();
+            if (topFrame.subgoalOutcomePending) {
+              goalToProcess = topFrame.pendingResumeGoal;
+              final Term solvedTerm = topFrame.pendingSubgoalResult;
+              topFrame.clearOutcome();
 
               final JProlChoicePoint finishedChild = goalToProcess.nextCp;
-              if (finishedChild.cutActivated && finishedChild.propagatesCutToCaller) {
+              if (finishedChild.hasPendingCallerCut()) {
                 goalToProcess.clauseIterator = null;
               }
 
@@ -618,7 +698,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
             }
 
             if (goalToProcess.nextCp != null) {
-              innerTop.watchChild(goalToProcess);
+              topFrame.watchChild(goalToProcess);
               proveStack.push(goalToProcess.nextCp);
               continue stackLoop;
             }
@@ -635,7 +715,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
                 continue stackLoop;
               }
               if (stepResult == RS_PUSH_SUBGOAL) {
-                innerTop.watchChild(goalToProcess);
+                topFrame.watchChild(goalToProcess);
                 proveStack.push(goalToProcess.nextCp);
                 continue stackLoop;
               }
@@ -655,7 +735,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
                 final TermStruct struct = (TermStruct) theTerm;
                 if (struct.isClause()) {
                   goalToProcess.enqueueClauseSubgoal(struct);
-                  innerTop.watchChild(goalToProcess);
+                  topFrame.watchChild(goalToProcess);
                   proveStack.push(goalToProcess.nextCp);
                   continue stackLoop;
                 }
@@ -670,7 +750,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
                   continue stackLoop;
                 }
                 if (solved == CP_PUSH_SUBGOAL) {
-                  innerTop.watchChild(goalToProcess);
+                  topFrame.watchChild(goalToProcess);
                   proveStack.push(goalToProcess.nextCp);
                   continue stackLoop;
                 }
@@ -686,7 +766,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
             }
           }
 
-          if (activeSelf.cutActivated && activeSelf.propagatesCutToCaller) {
+          if (activeSelf.hasPendingCallerCut()) {
             propagateCutAndTryCollapseParent(proveStack, activeSelf, root, cpResult);
           }
 
@@ -718,7 +798,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
   ) {
     switch (cpResult) {
       case CP_FAIL:
-        if (goalToProcess.trace) {
+        if (goalToProcess.isTrace()) {
           traceFail(goalToProcess);
         }
         root.parentCp = goalToProcess.prevCp;
@@ -727,13 +807,13 @@ public final class JProlChoicePoint implements Comparator<Term> {
         }
         return true;
       case CP_SUCCESS: {
-        if (goalToProcess.trace) {
+        if (goalToProcess.isTrace()) {
           traceExit(goalToProcess);
         }
         final JProlChoicePoint current = root.parentCp;
         final Term pendingAnd = current.nextAndTerm;
         if (pendingAnd == null) {
-          if (!current.hasAlternatives && !activeSelf.trace) {
+          if (!current.hasAlternativesFlag() && !activeSelf.isTrace()) {
             root.parentCp = current.prevCp;
           }
           return false;
@@ -753,14 +833,15 @@ public final class JProlChoicePoint implements Comparator<Term> {
       final JProlChoicePoint current,
       final Term pendingAnd
   ) {
-    if (!activeSelf.trace && current.nextAndTermForNextGoal == null) {
+    final boolean currentExhausted = !current.hasAlternativesFlag();
+    if (!activeSelf.isTrace() && current.nextAndTermForNextGoal == null) {
       final Term groundedNext = pendingAnd.tryGround();
       if (isConjunctionStruct(groundedNext)) {
         final TermStruct conj = (TermStruct) groundedNext;
         final JProlChoicePoint nextGoal =
             activeSelf.createChildChoicePoint(conj.getArgumentAt(0));
         nextGoal.nextAndTerm = conj.getArgumentAt(1);
-        if (!current.hasAlternatives) {
+        if (currentExhausted) {
           nextGoal.prevCp = current.prevCp;
         }
         return;
@@ -769,7 +850,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
 
     final JProlChoicePoint nextGoal = activeSelf.createChildChoicePoint(pendingAnd);
     nextGoal.nextAndTerm = current.nextAndTermForNextGoal;
-    if (!current.hasAlternatives && !activeSelf.trace) {
+    if (currentExhausted && !activeSelf.isTrace()) {
       nextGoal.prevCp = current.prevCp;
     }
   }
@@ -838,7 +919,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
    * Reset only internal flag that the choice point has logical alternatives.
    */
   public void resetLogicalAlternativesFlag() {
-    this.hasAlternatives = false;
+    this.flags &= ~FLAG_HAS_ALTERNATIVES;
   }
 
   public void localCut() {
@@ -847,7 +928,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
 
   public void fullCut() {
     this.clearAlternativesAndPrev();
-    this.rootChoicePoint.cutActivated = true;
+    this.rootChoicePoint.flags |= FLAG_CUT_ACTIVATED;
     this.rootChoicePoint.clauseIterator = null;
   }
 
@@ -865,17 +946,28 @@ public final class JProlChoicePoint implements Comparator<Term> {
     final JProlChoicePoint disjunction = thenGoal.prevCp;
     if (disjunction != null && disjunction.internalAuxiliaryObject == this) {
       thenGoal.prevCp = disjunction.prevCp;
-      disjunction.hasAlternatives = false;
+      disjunction.flags &= ~FLAG_HAS_ALTERNATIVES;
     }
   }
 
   private int tryDispatchBuiltInControl(final TermStruct struct) {
     final int arity = struct.getArity();
-    if (arity >= 3) {
+    if (arity == 2) {
+      final String name = struct.getFunctor().getText();
+      if (name.length() != 1) {
+        return NOT_CONTROL;
+      }
+      final char ch = name.charAt(0);
+      if (ch == ',') {
+        return this.scheduleConjunction(struct);
+      }
+      if (ch == ';') {
+        return this.scheduleDisjunction(struct);
+      }
       return NOT_CONTROL;
     }
-    final String name = struct.getFunctor().getText();
     if (arity == 0) {
+      final String name = struct.getFunctor().getText();
       if ("!".equals(name)) {
         this.fullCut();
         return CP_SUCCESS;
@@ -884,16 +976,6 @@ public final class JProlChoicePoint implements Comparator<Term> {
         this.localCut();
         return CP_SUCCESS;
       }
-      return NOT_CONTROL;
-    }
-    if (arity != 2) {
-      return NOT_CONTROL;
-    }
-    if (",".equals(name)) {
-      return this.scheduleConjunction(struct);
-    }
-    if (";".equals(name)) {
-      return this.scheduleDisjunction(struct);
     }
     return NOT_CONTROL;
   }
@@ -912,11 +994,11 @@ public final class JProlChoicePoint implements Comparator<Term> {
   }
 
   private int scheduleDisjunction(final TermStruct struct) {
-    if (this.getInternalObject() == null) {
+    if (this.internalAuxiliaryObject == null) {
       this.ensureVarSnapshot();
       final JProlChoicePoint leftSubbranch = this.createChildChoicePoint(struct.getArgumentAt(0));
       leftSubbranch.nextAndTerm = this.nextAndTerm;
-      this.setInternalObject(leftSubbranch);
+      this.internalAuxiliaryObject = leftSubbranch;
     } else {
       this.takePlaceOfPreviousGoal(this.createChildChoicePoint(struct.getArgumentAt(1)));
     }
@@ -1006,7 +1088,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
     return RS_FAIL;
   }
 
-  private PredicateInvoker findProcessorInLibraries(final TermStruct structure) {
+  PredicateInvoker findProcessorInLibraries(final TermStruct structure) {
     PredicateInvoker processor = structure.getPredicateProcessor();
     if (processor == null) {
       processor = this.context.findProcessor(structure);
@@ -1016,7 +1098,7 @@ public final class JProlChoicePoint implements Comparator<Term> {
   }
 
   public boolean isCompleted() {
-    return this.rootChoicePoint.parentCp == null || !this.hasAlternatives;
+    return this.rootChoicePoint.parentCp == null || !this.hasAlternativesFlag();
   }
 
   @Override
@@ -1084,18 +1166,11 @@ public final class JProlChoicePoint implements Comparator<Term> {
   private int compareTwoAtoms(final Term g1, final Term g2) {
     if (g1 instanceof NumericTerm) {
       if (g2 instanceof NumericTerm) {
-        return this.compareTwoNumerics((NumericTerm) g1, (NumericTerm) g2);
+        return ((NumericTerm) g1).compare((NumericTerm) g2);
       }
       return -1;
     }
     return g2 instanceof NumericTerm ? 1 : g1.getText().compareTo(g2.getText());
-  }
-
-  private int compareTwoNumerics(final NumericTerm n1, final NumericTerm n2) {
-    if (n1 instanceof TermDouble || n2 instanceof TermDouble) {
-      return Double.compare(n1.toNumber().doubleValue(), n2.toNumber().doubleValue());
-    }
-    return Long.compare(n1.toNumber().longValue(), n2.toNumber().longValue());
   }
 
   private int compareGroundedCompoundTo(final Term g1, final Term g2) {

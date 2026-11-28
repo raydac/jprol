@@ -62,6 +62,62 @@ final class GoalCloner {
     }
   }
 
+  private static Term prependUnchangedPrefix(
+      final TermList start,
+      final int prefixCount,
+      final Term rebuiltSuffix
+  ) {
+    if (prefixCount == 1) {
+      return Terms.newList(start.getHead(), rebuiltSuffix, start.getSourcePosition());
+    }
+    final TermList[] cells = new TermList[prefixCount];
+    TermList cursor = start;
+    for (int i = 0; i < prefixCount; i++) {
+      cells[i] = cursor;
+      if (i + 1 < prefixCount) {
+        cursor = (TermList) cursor.getTail();
+      }
+    }
+    Term acc = rebuiltSuffix;
+    for (int i = prefixCount - 1; i >= 0; i--) {
+      final TermList cell = cells[i];
+      acc = Terms.newList(cell.getHead(), acc, cell.getSourcePosition());
+    }
+    return acc;
+  }
+
+  private Term cloneStruct(final TermStruct struct) {
+    final int arity = struct.getArity();
+    if (arity == 0) {
+      return struct;
+    }
+
+    Term[] clonedArgs = null;
+    for (int i = 0; i < arity; i++) {
+      final Term origArg = struct.getArgumentAt(i);
+      final Term clonedArg = this.cloneTerm(origArg);
+      if (clonedArgs != null) {
+        clonedArgs[i] = clonedArg;
+      } else if (clonedArg != origArg) {
+        clonedArgs = new Term[arity];
+        for (int j = 0; j < i; j++) {
+          clonedArgs[j] = struct.getArgumentAt(j);
+        }
+        clonedArgs[i] = clonedArg;
+      }
+    }
+
+    if (clonedArgs == null) {
+      return struct;
+    }
+    return Terms.newStruct(
+        struct.getFunctor(),
+        clonedArgs,
+        struct.getPredicateProcessor(),
+        struct.getSourcePosition()
+    );
+  }
+
   private TermVar resolveClonedVar(final TermVar unbound) {
     if (this.overflow != null) {
       TermVar found = this.overflow.get(unbound);
@@ -101,6 +157,7 @@ final class GoalCloner {
           promoted.put(localPairs[i], localPairs[i + 1]);
         }
         promoted.put(unbound, created);
+        Arrays.fill(localPairs, 0, limit, null);
         this.pairs = null;
         this.overflow = promoted;
         return created;
@@ -111,38 +168,6 @@ final class GoalCloner {
     localPairs[limit + 1] = created;
     this.pairCount++;
     return created;
-  }
-
-  private Term cloneStruct(final TermStruct struct) {
-    final int arity = struct.getArity();
-    if (arity == 0) {
-      return struct;
-    }
-
-    Term[] clonedArgs = null;
-    for (int i = 0; i < arity; i++) {
-      final Term origArg = struct.getArgumentAt(i);
-      final Term clonedArg = this.cloneTerm(origArg);
-      if (clonedArgs != null) {
-        clonedArgs[i] = clonedArg;
-      } else if (clonedArg != origArg) {
-        clonedArgs = new Term[arity];
-        for (int j = 0; j < i; j++) {
-          clonedArgs[j] = struct.getArgumentAt(j);
-        }
-        clonedArgs[i] = clonedArg;
-      }
-    }
-
-    if (clonedArgs == null) {
-      return struct;
-    }
-    return Terms.newStruct(
-        struct.getFunctor(),
-        clonedArgs,
-        struct.getPredicateProcessor(),
-        struct.getSourcePosition()
-    );
   }
 
   private Term cloneList(final TermList list) {
@@ -168,13 +193,61 @@ final class GoalCloner {
           : Terms.newList(firstHeadClone, NULL_LIST, list.getSourcePosition());
     }
 
+    int prefixCount = 0;
+    TermList diffStart = list;
+    Term diffFirstHeadClone = firstHeadClone;
+
+    if (firstHead == firstHeadClone) {
+      prefixCount = 1;
+      TermList scan = secondCell;
+      while (true) {
+        final Term origHead = scan.getHead();
+        final Term clonedHead = this.cloneTerm(origHead);
+        if (clonedHead != origHead) {
+          diffStart = scan;
+          diffFirstHeadClone = clonedHead;
+          break;
+        }
+        final Term nextTail = scan.getTail();
+        if (nextTail.getTermType() != LIST) {
+          final Term clonedTail = this.cloneTerm(nextTail);
+          if (clonedTail == nextTail) {
+            return list;
+          }
+          return prependUnchangedPrefix(list, prefixCount + 1, clonedTail);
+        }
+        final TermList nextList = (TermList) nextTail;
+        if (nextList.isNullList()) {
+          return list;
+        }
+        prefixCount++;
+        scan = nextList;
+      }
+    }
+
+    final Term diffFirstTail = diffStart.getTail();
+    if (diffFirstTail.getTermType() != LIST) {
+      final Term tailClone = this.cloneTerm(diffFirstTail);
+      final Term rebuiltDiff = Terms.newList(
+          diffFirstHeadClone, tailClone, diffStart.getSourcePosition());
+      return prefixCount == 0 ? rebuiltDiff :
+          prependUnchangedPrefix(list, prefixCount, rebuiltDiff);
+    }
+    final TermList diffSecond = (TermList) diffFirstTail;
+    if (diffSecond.isNullList()) {
+      final Term rebuiltDiff = Terms.newList(
+          diffFirstHeadClone, NULL_LIST, diffStart.getSourcePosition());
+      return prefixCount == 0 ? rebuiltDiff :
+          prependUnchangedPrefix(list, prefixCount, rebuiltDiff);
+    }
+
     TermList[] spineCells = new TermList[8];
     Term[] clonedHeads = new Term[8];
-    spineCells[0] = list;
-    clonedHeads[0] = firstHeadClone;
+    spineCells[0] = diffStart;
+    clonedHeads[0] = diffFirstHeadClone;
     int count = 1;
 
-    TermList current = secondCell;
+    TermList current = diffSecond;
     Term terminalTail;
     while (true) {
       if (count == spineCells.length) {
@@ -209,6 +282,6 @@ final class GoalCloner {
         rebuiltTail = Terms.newList(clonedHead, rebuiltTail, origCell.getSourcePosition());
       }
     }
-    return rebuiltTail;
+    return prefixCount == 0 ? rebuiltTail : prependUnchangedPrefix(list, prefixCount, rebuiltTail);
   }
 }

@@ -21,10 +21,10 @@ final class UnifyTrial {
   private static final int INITIAL_CAPACITY = 8;
   private static final int WATCHDOG = 8192;
 
-  private TermVar[] boundVars = new TermVar[INITIAL_CAPACITY];
-  private byte[] boundSides = new byte[INITIAL_CAPACITY];
-  private Term[] targetTerms = new Term[INITIAL_CAPACITY];
-  private byte[] targetSides = new byte[INITIAL_CAPACITY];
+  private TermVar[] boundVars;
+  private byte[] boundSides;
+  private Term[] targetTerms;
+  private byte[] targetSides;
   private int size;
 
   private int derefSide;
@@ -47,7 +47,7 @@ final class UnifyTrial {
         term = next;
       }
 
-      if (term.getTermType() != VAR) {
+      if (term.getTermType() != VAR || this.size == 0) {
         this.derefSide = side;
         this.derefTerm = term;
         return;
@@ -82,7 +82,12 @@ final class UnifyTrial {
       final int targetSide,
       final Term target
   ) {
-    if (this.size == this.boundVars.length) {
+    if (this.boundVars == null) {
+      this.boundVars = new TermVar[INITIAL_CAPACITY];
+      this.boundSides = new byte[INITIAL_CAPACITY];
+      this.targetTerms = new Term[INITIAL_CAPACITY];
+      this.targetSides = new byte[INITIAL_CAPACITY];
+    } else if (this.size == this.boundVars.length) {
       final int grown = this.boundVars.length << 1;
       this.boundVars = Arrays.copyOf(this.boundVars, grown);
       this.boundSides = Arrays.copyOf(this.boundSides, grown);

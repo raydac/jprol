@@ -211,8 +211,20 @@ public final class TermList extends TermStruct {
     }
   }
 
-  public void setTail(final Term newTail) {
-    this.arguments[INDEX_TAIL] = requireNonNull(newTail, "Null is not allowed as list tail");
+  private static TermList copyPrefixForward(
+      final TermList start,
+      final int prefixCount,
+      final TermList firstResultCell
+  ) {
+    TermList cursor = firstResultCell;
+    TermList src = start;
+    for (int i = 1; i < prefixCount; i++) {
+      src = (TermList) src.getTail();
+      final TermList cell = Terms.newList(src.getHead(), NULL_LIST, src.getSourcePosition());
+      cursor.arguments[INDEX_TAIL] = cell;
+      cursor = cell;
+    }
+    return cursor;
   }
 
   public int calculateLength() {
@@ -234,9 +246,29 @@ public final class TermList extends TermStruct {
     return this.isNullList() ? Stream.empty() : super.variables();
   }
 
-  @Override
-  public Term makeClone() {
-    return this.arguments.length == 0 ? this : this.makeClone(TermVar.newVariableMap());
+  private static void cloneRemainingForward(
+      final TermList startTail,
+      final TermList startCursor,
+      final Map<TermVar, TermVar> variables
+  ) {
+    TermList tailList = startTail;
+    TermList cursor = startCursor;
+    while (true) {
+      final Term clonedHead = tailList.getHead().makeClone(variables);
+      final TermList cell = Terms.newList(clonedHead, NULL_LIST, tailList.getSourcePosition());
+      cursor.arguments[INDEX_TAIL] = cell;
+      cursor = cell;
+
+      final Term nextTail = tailList.getTail();
+      if (nextTail.getTermType() != LIST) {
+        cursor.arguments[INDEX_TAIL] = nextTail.makeClone(variables);
+        return;
+      }
+      tailList = (TermList) nextTail;
+      if (tailList.isNullList()) {
+        return;
+      }
+    }
   }
 
   @Override
@@ -349,39 +381,86 @@ public final class TermList extends TermStruct {
     return TermType.LIST;
   }
 
+  public void setTail(final Term newTail) {
+    this.arguments[INDEX_TAIL] = requireNonNull(newTail, "Null is not allowed as list tail");
+    this.invalidateClonePlan();
+  }
+
+  @Override
+  public Term makeClone() {
+    return super.makeClone();
+  }
+
   @Override
   protected Term makeClone(final Map<TermVar, TermVar> variables) {
     if (this.isNullList()) {
       return NULL_LIST;
     }
-    final Term firstHead = this.getHead().makeClone(variables);
+
+    final Term origFirstHead = this.getHead();
+    final Term firstHead = origFirstHead.makeClone(variables);
     final Term firstTail = this.getTail();
     if (firstTail.getTermType() != LIST) {
-      return Terms.newList(firstHead, firstTail.makeClone(variables));
+      final Term clonedTail = firstTail.makeClone(variables);
+      return firstHead == origFirstHead && clonedTail == firstTail
+          ? this
+          : Terms.newList(firstHead, clonedTail, this.getSourcePosition());
     }
+
     TermList tailList = (TermList) firstTail;
     if (tailList.isNullList()) {
-      return Terms.newList(firstHead, NULL_LIST);
+      return firstHead == origFirstHead
+          ? this
+          : Terms.newList(firstHead, NULL_LIST, this.getSourcePosition());
     }
 
-    final TermList result = Terms.newList(firstHead, NULL_LIST);
-    TermList cursor = result;
-    while (true) {
-      final Term clonedHead = tailList.getHead().makeClone(variables);
-      final TermList cell = Terms.newList(clonedHead, NULL_LIST);
-      cursor.arguments[INDEX_TAIL] = cell;
-      cursor = cell;
-
-      final Term nextTail = tailList.getTail();
-      if (nextTail.getTermType() != LIST) {
-        cursor.arguments[INDEX_TAIL] = nextTail.makeClone(variables);
-        break;
-      }
-      tailList = (TermList) nextTail;
-      if (tailList.isNullList()) {
-        break;
+    if (firstHead == origFirstHead) {
+      int prefixCount = 1;
+      TermList scan = tailList;
+      while (true) {
+        final Term origHead = scan.getHead();
+        final Term clonedHead = origHead.makeClone(variables);
+        if (clonedHead != origHead) {
+          final TermList result = Terms.newList(origFirstHead, NULL_LIST, this.getSourcePosition());
+          TermList cursor = copyPrefixForward(this, prefixCount, result);
+          final TermList changedCell =
+              Terms.newList(clonedHead, NULL_LIST, scan.getSourcePosition());
+          cursor.arguments[INDEX_TAIL] = changedCell;
+          cursor = changedCell;
+          final Term afterChanged = scan.getTail();
+          if (afterChanged.getTermType() != LIST) {
+            cursor.arguments[INDEX_TAIL] = afterChanged.makeClone(variables);
+            return result;
+          }
+          tailList = (TermList) afterChanged;
+          if (tailList.isNullList()) {
+            return result;
+          }
+          cloneRemainingForward(tailList, cursor, variables);
+          return result;
+        }
+        final Term nextTail = scan.getTail();
+        if (nextTail.getTermType() != LIST) {
+          final Term clonedTail = nextTail.makeClone(variables);
+          if (clonedTail == nextTail) {
+            return this;
+          }
+          final TermList result = Terms.newList(origFirstHead, NULL_LIST, this.getSourcePosition());
+          final TermList cursor = copyPrefixForward(this, prefixCount + 1, result);
+          cursor.arguments[INDEX_TAIL] = clonedTail;
+          return result;
+        }
+        final TermList nextList = (TermList) nextTail;
+        if (nextList.isNullList()) {
+          return this;
+        }
+        prefixCount++;
+        scan = nextList;
       }
     }
+
+    final TermList result = Terms.newList(firstHead, NULL_LIST, this.getSourcePosition());
+    cloneRemainingForward(tailList, result, variables);
     return result;
   }
 

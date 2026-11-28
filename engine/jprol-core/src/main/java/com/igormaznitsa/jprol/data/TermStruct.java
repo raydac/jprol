@@ -44,18 +44,18 @@ public class TermStruct extends CompoundTerm {
   final Term functor;
   private String structureSignature;
   private PredicateInvoker predicateProcessor;
+  private StructClonePlan clonePlan;
 
   TermStruct(final Term functor, final SourcePosition sourcePosition) {
-    this(functor, EMPTY_ARRAY, sourcePosition, PredicateInvoker.NULL_INVOKER, null);
+    this(functor, EMPTY_ARRAY, sourcePosition, null, null);
   }
 
   TermStruct(final String functor, final Term[] arguments, final SourcePosition sourcePosition) {
-    this(new Term(functor, sourcePosition), arguments, sourcePosition,
-        PredicateInvoker.NULL_INVOKER, null);
+    this(new Term(functor, sourcePosition), arguments, sourcePosition, null, null);
   }
 
   TermStruct(final Term functor, final Term[] arguments, final SourcePosition sourcePosition) {
-    this(functor, arguments, sourcePosition, PredicateInvoker.NULL_INVOKER, null);
+    this(functor, arguments, sourcePosition, null, null);
   }
 
   TermStruct(final Term functor, final Term[] arguments, final SourcePosition sourcePosition,
@@ -92,6 +92,15 @@ public class TermStruct extends CompoundTerm {
 
   public void setArgumentAt(final int index, final Term argument) {
     this.arguments[index] = argument;
+    this.clonePlan = null;
+  }
+
+  final void invalidateClonePlan() {
+    this.clonePlan = null;
+  }
+
+  final String peekSignature() {
+    return this.structureSignature;
   }
 
   @Override
@@ -185,7 +194,11 @@ public class TermStruct extends CompoundTerm {
 
   public boolean isClause() {
     final int arity = this.getArity();
-    return (arity > 0 && arity < 3) && ":-".equals(this.functor.getText());
+    if (arity != 1 && arity != 2) {
+      return false;
+    }
+    final String text = this.functor.getText();
+    return text.length() == 2 && text.charAt(0) == ':' && text.charAt(1) == '-';
   }
 
   @Override
@@ -548,8 +561,35 @@ public class TermStruct extends CompoundTerm {
     return result;
   }
 
+  @Override
   public Term makeClone() {
-    return this.arguments.length == 0 ? this : this.makeClone(TermVar.newVariableMap());
+    if (this.arguments.length == 0) {
+      return this;
+    }
+    final StructClonePlan plan = this.clonePlan;
+    if (plan == StructClonePlan.DIRECT_SMALL || plan == StructClonePlan.UNCACHEABLE) {
+      return this.makeClone(TermVar.newVariableMap());
+    }
+    if (plan != null && plan != StructClonePlan.SEEN_ONCE) {
+      final Term fast = plan.instantiate();
+      if (fast != null) {
+        return fast;
+      }
+      this.clonePlan = StructClonePlan.UNCACHEABLE;
+    } else if (plan == null) {
+      this.clonePlan = StructClonePlan.SEEN_ONCE;
+    } else {
+      final StructClonePlan compiled = StructClonePlan.compile(this);
+      this.clonePlan = compiled;
+      if (compiled != StructClonePlan.UNCACHEABLE && compiled != StructClonePlan.DIRECT_SMALL) {
+        final Term fast = compiled.instantiate();
+        if (fast != null) {
+          return fast;
+        }
+        this.clonePlan = StructClonePlan.UNCACHEABLE;
+      }
+    }
+    return this.makeClone(TermVar.newVariableMap());
   }
 
   @Override
@@ -606,25 +646,22 @@ public class TermStruct extends CompoundTerm {
 
   @Override
   protected Term makeClone(final Map<TermVar, TermVar> variables) {
-    final Term result;
-    if (this.getArity() == 0) {
-      result = this;
-    } else {
-      final Term[] elements = this.arguments;
-      final int arity = elements.length;
-      final Term[] targetElements = new Term[arity];
-      for (int i = 0; i < arity; i++) {
-        targetElements[i] = elements[i].makeClone(variables);
-      }
-      result = new TermStruct(
-          this.functor,
-          targetElements,
-          this.getSourcePosition(),
-          this.predicateProcessor,
-          this.structureSignature
-      );
+    if (this.arguments.length == 0) {
+      return this;
     }
-    return result;
+    final Term[] elements = this.arguments;
+    final int arity = elements.length;
+    final Term[] targetElements = new Term[arity];
+    for (int i = 0; i < arity; i++) {
+      targetElements[i] = elements[i].makeClone(variables);
+    }
+    return new TermStruct(
+        this.functor,
+        targetElements,
+        this.getSourcePosition(),
+        this.predicateProcessor,
+        this.structureSignature
+    );
   }
 
   @Override

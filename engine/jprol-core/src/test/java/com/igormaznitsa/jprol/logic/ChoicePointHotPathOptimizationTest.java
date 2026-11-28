@@ -7,18 +7,27 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.igormaznitsa.jprol.annotations.JProlPredicate;
 import com.igormaznitsa.jprol.data.Term;
 import com.igormaznitsa.jprol.data.TermList;
+import com.igormaznitsa.jprol.data.TermStruct;
+import com.igormaznitsa.jprol.data.TermVar;
 import com.igormaznitsa.jprol.data.Terms;
 import com.igormaznitsa.jprol.exceptions.ProlChoicePointStackOverflowException;
 import com.igormaznitsa.jprol.it.AbstractJProlTest;
+import com.igormaznitsa.jprol.libs.AbstractJProlLibrary;
 import com.igormaznitsa.jprol.trace.JProlContextListener;
 import com.igormaznitsa.jprol.trace.TraceEvent;
+import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -445,5 +454,162 @@ class ChoicePointHotPathOptimizationTest extends AbstractJProlTest {
         Arrays.asList("46", "66"),
         this.collectSolutions(program, "pipeline(R).", "R")
     );
+  }
+
+  @Test
+  void testDynamicAssertIsolatesCallerVariablesAcrossBacktracking() {
+    assertEquals(
+        "[1,2,11,12]",
+        this.proveSingle(
+            ":- dynamic(d/1). d(1). d(2).",
+            "(d(X), Y is X + 10, assertz(d(Y)), fail ; findall(Z, d(Z), L)).",
+            "L"
+        )
+    );
+    this.checkOnce(
+        ":- dynamic(u/1).",
+        "assertz(u(Free)), Free = 99, u(ReadBack), var(ReadBack).",
+        true
+    );
+  }
+
+  @Test
+  void testProgrammaticNewStructAndFunctorResolveBuiltInsAndEvaluables() {
+    try (final JProlContext context = this.makeTestContext()) {
+      final TermVar out = Terms.newVar("Out");
+      final TermStruct eqGoal = Terms.newStruct(Terms.newAtom("="), out, Terms.newLong(42L));
+      final JProlChoicePoint cp = context.makeChoicePoint(eqGoal);
+      assertNotNull(cp.prove());
+      assertEquals("42", out.tryGround().toSrcString());
+      assertNull(cp.prove());
+    }
+
+    assertEquals(
+        "42",
+        this.proveSingle(
+            "",
+            "functor(Expr, +, 2), arg(1, Expr, 19), arg(2, Expr, 23), R is Expr.",
+            "R"
+        )
+    );
+  }
+
+  @Test
+  void testCopyInstancePreservesLibraryOverrideOrder() {
+    try (final JProlContext root = this.makeAsyncTestContext(null)) {
+      root.addLibrary(new LowPriorityTestLibrary());
+      root.addLibrary(new HighPriorityTestLibrary());
+
+      final JProlChoicePoint rootCp = root.makeChoicePoint("lib_pick(X).");
+      assertNotNull(rootCp.prove());
+      assertEquals("'high'", getVarAsText(rootCp, "X"));
+
+      try (final JProlContext copied = root.copyInstance(true, false)) {
+        final JProlChoicePoint copiedCp = copied.makeChoicePoint("lib_pick(X).");
+        assertNotNull(copiedCp.prove());
+        assertEquals("'high'", getVarAsText(copiedCp, "X"));
+      }
+    }
+  }
+
+  @Test
+  void testStructClonePlanInvalidatesOnMutationAndVariableBinding() {
+    final TermVar v1 = Terms.newVar("V1");
+    final TermVar v2 = Terms.newVar("V2");
+    final TermVar v3 = Terms.newVar("V3");
+    final TermVar v4 = Terms.newVar("V4");
+    final TermStruct template = Terms.newStruct(
+        Terms.newAtom("quad"),
+        v1,
+        v2,
+        v3,
+        TermList.listOf(v4, Terms.newLong(10L), Terms.newLong(20L))
+    );
+
+    final TermStruct clone1 = (TermStruct) template.makeClone();
+    final TermStruct clone2 = (TermStruct) template.makeClone();
+    final TermStruct clone3 = (TermStruct) template.makeClone();
+    assertTrue(clone2.getArgumentAt(0).unifyWith(Terms.newAtom("first")));
+    assertTrue(clone3.getArgumentAt(0).isUnground());
+    assertTrue(clone1.getArgumentAt(0).isUnground());
+
+    v1.setValue(Terms.newLong(77L));
+    final TermStruct cloneAfterBind = (TermStruct) template.makeClone();
+    assertEquals("77", cloneAfterBind.getArgumentAt(0).toSrcString());
+
+    template.setArgumentAt(1, Terms.newAtom("mutated"));
+    final TermStruct cloneAfterSetArg = (TermStruct) template.makeClone();
+    assertEquals("'mutated'", cloneAfterSetArg.getArgumentAt(1).toSrcString());
+  }
+
+  @Test
+  void testConcurrentProvingOnSharedKnowledgeBase() throws Exception {
+    final String program =
+        "item(1, 10). item(2, 20). item(3, 30). item(4, 40)."
+            + "item(5, 50). item(6, 60). item(7, 70). item(8, 80). item(9, 90)."
+            + "calc_row(A, B, C, D, Out) :-"
+            + "  item(A, VA), item(B, VB), item(C, VC), item(D, VD),"
+            + "  (VA < VB -> S1 is VA + VB ; S1 is VB - VA),"
+            + "  \\+ (VC =:= VD),"
+            + "  Out is S1 + VC + VD."
+            + "batch(Total) :-"
+            + "  findall(V, (member(K, [1, 2, 3, 4, 5]), K2 is K + 1, K3 is K + 2, K4 is K + 3,"
+            + "    calc_row(K, K2, K3, K4, V)), Vs),"
+            + "  sum_list(Vs, 0, Total)."
+            + "sum_list([], Acc, Acc)."
+            + "sum_list([H|T], Acc, Out) :- Acc1 is Acc + H, sum_list(T, Acc1, Out).";
+
+    try (final JProlContext root = this.makeAsyncTestContext(null)) {
+      root.consult(new StringReader(program));
+      final ExecutorService pool = Executors.newFixedThreadPool(6);
+      try {
+        final List<Callable<String>> tasks = new ArrayList<>();
+        for (int i = 0; i < 24; i++) {
+          tasks.add(() -> {
+            try (final JProlContext worker = root.copyInstance(true, false)) {
+              final JProlChoicePoint cp = worker.makeChoicePoint("batch(Total).");
+              assertNotNull(cp.prove());
+              final String value = getVarAsText(cp, "Total");
+              assertNull(cp.prove());
+              return value;
+            }
+          });
+        }
+        final List<Future<String>> futures = pool.invokeAll(tasks);
+        for (final Future<String> future : futures) {
+          assertEquals("900", future.get());
+        }
+      } finally {
+        pool.shutdownNow();
+      }
+    }
+  }
+
+  public static final class LowPriorityTestLibrary extends AbstractJProlLibrary {
+    public LowPriorityTestLibrary() {
+      super("low-priority-test-lib");
+    }
+
+    @JProlPredicate(determined = true, signature = "lib_pick/1")
+    public static boolean predicatePickLow(
+        final JProlChoicePoint goal,
+        final TermStruct predicate
+    ) {
+      return predicate.getArgumentAt(0).unifyWith(Terms.newAtom("low"));
+    }
+  }
+
+  public static final class HighPriorityTestLibrary extends AbstractJProlLibrary {
+    public HighPriorityTestLibrary() {
+      super("high-priority-test-lib");
+    }
+
+    @JProlPredicate(determined = true, signature = "lib_pick/1")
+    public static boolean predicatePickHigh(
+        final JProlChoicePoint goal,
+        final TermStruct predicate
+    ) {
+      return predicate.getArgumentAt(0).unifyWith(Terms.newAtom("high"));
+    }
   }
 }

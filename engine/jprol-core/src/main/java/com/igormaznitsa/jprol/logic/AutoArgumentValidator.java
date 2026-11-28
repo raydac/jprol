@@ -1,8 +1,12 @@
 package com.igormaznitsa.jprol.logic;
 
+import static com.igormaznitsa.jprol.data.TermType.ATOM;
+import static com.igormaznitsa.jprol.data.TermType.LIST;
 import static com.igormaznitsa.jprol.data.TermType.VAR;
 
+import com.igormaznitsa.jprol.data.NumericTerm;
 import com.igormaznitsa.jprol.data.Term;
+import com.igormaznitsa.jprol.data.TermLong;
 import com.igormaznitsa.jprol.data.TermStruct;
 import com.igormaznitsa.jprol.exceptions.ProlArgumentValidationException;
 import com.igormaznitsa.jprol.exceptions.ProlException;
@@ -75,10 +79,7 @@ public final class AutoArgumentValidator {
       rows[r] = validatorRow;
     }
 
-    if (rows.length == 1) {
-      return new SingleRowValidator(rows[0], assertMode);
-    }
-    return new MultiRowValidator(rows, assertMode);
+    return new CompiledValidator(rows.length == 1 ? rows[0] : null, rows, assertMode);
   }
 
   private static boolean isTautologyRow(final ModificatorArgument[] row) {
@@ -100,47 +101,41 @@ public final class AutoArgumentValidator {
     return true;
   }
 
-  private static final class SingleRowValidator implements Predicate<TermStruct> {
+  static final class CompiledValidator implements Predicate<TermStruct> {
 
-    private final ModificatorArgument[] row;
-    private final boolean assertMode;
-
-    private SingleRowValidator(final ModificatorArgument[] row, final boolean assertMode) {
-      this.row = row;
-      this.assertMode = assertMode;
-    }
-
-    @Override
-    public boolean test(final TermStruct struct) {
-      if (matchesRow(this.row, struct)) {
-        return true;
-      }
-      if (!this.assertMode) {
-        return false;
-      }
-      for (int i = 0; i < this.row.length; i++) {
-        final ProlException exception = this.row[i].findException(struct.getArgumentAt(i));
-        if (exception != null) {
-          throw exception;
-        }
-      }
-      throw new ProlArgumentValidationException(
-          "Detected inappropriate argument: " + struct.toSrcString());
-    }
-  }
-
-  private static final class MultiRowValidator implements Predicate<TermStruct> {
-
+    private final ModificatorArgument[] singleRow;
     private final ModificatorArgument[][] rows;
     private final boolean assertMode;
 
-    private MultiRowValidator(final ModificatorArgument[][] rows, final boolean assertMode) {
+    private CompiledValidator(
+        final ModificatorArgument[] singleRow,
+        final ModificatorArgument[][] rows,
+        final boolean assertMode
+    ) {
+      this.singleRow = singleRow;
       this.rows = rows;
       this.assertMode = assertMode;
     }
 
-    @Override
-    public boolean test(final TermStruct struct) {
+    boolean validateStruct(final TermStruct struct) {
+      final ModificatorArgument[] primary = this.singleRow;
+      if (primary != null) {
+        if (matchesRow(primary, struct)) {
+          return true;
+        }
+        if (!this.assertMode) {
+          return false;
+        }
+        for (int i = 0; i < primary.length; i++) {
+          final ProlException exception = primary[i].findException(struct.getArgumentAt(i));
+          if (exception != null) {
+            throw exception;
+          }
+        }
+        throw new ProlArgumentValidationException(
+            "Detected inappropriate argument: " + struct.toSrcString());
+      }
+
       for (final ModificatorArgument[] row : this.rows) {
         if (matchesRow(row, struct)) {
           return true;
@@ -152,12 +147,29 @@ public final class AutoArgumentValidator {
       throw new ProlArgumentValidationException(
           "There is not any pattern allows such call: " + struct.toSrcString());
     }
+
+    @Override
+    public boolean test(final TermStruct struct) {
+      return this.validateStruct(struct);
+    }
   }
 
   public static final class ModificatorArgument {
+    private static final int FAST_GENERAL = 0;
+    private static final int FAST_PLUS_EVALUABLE = 1;
+    private static final int FAST_AT_EVALUABLE = 2;
+    private static final int FAST_PLUS_INTEGER = 3;
+    private static final int FAST_OPT_INTEGER = 4;
+    private static final int FAST_PLUS_LIST = 5;
+    private static final int FAST_OPT_LIST = 6;
+    private static final int FAST_CALLABLE_REQUIRED = 7;
+    private static final int FAST_PLUS_ATOM = 8;
+    private static final int FAST_OPT_ATOM = 9;
+
     private final ValidateModificator modificator;
     private final ValidateType validateType;
     private final boolean alwaysAccepts;
+    private final int fastKind;
 
     private ModificatorArgument(
         final ValidateModificator modificator,
@@ -169,6 +181,54 @@ public final class AutoArgumentValidator {
           && (modificator == ValidateModificator.MAY_UNBOUND_OR_GROUND
           || modificator == ValidateModificator.INSTANTIATED
           || modificator == ValidateModificator.SOFT_UNBOUND);
+      this.fastKind =
+          this.alwaysAccepts ? FAST_GENERAL : resolveFastKind(modificator, validateType);
+    }
+
+    private static int resolveFastKind(
+        final ValidateModificator mod,
+        final ValidateType type
+    ) {
+      final boolean optBound = mod == ValidateModificator.MAY_UNBOUND_OR_GROUND
+          || mod == ValidateModificator.INSTANTIATED
+          || mod == ValidateModificator.SOFT_UNBOUND;
+      if (mod == ValidateModificator.SOFT_GROUND) {
+        switch (type) {
+          case EVALUABLE:
+            return FAST_PLUS_EVALUABLE;
+          case INTEGER:
+            return FAST_PLUS_INTEGER;
+          case LIST:
+            return FAST_PLUS_LIST;
+          case CALLABLE:
+          case GOAL:
+            return FAST_CALLABLE_REQUIRED;
+          case ATOM:
+            return FAST_PLUS_ATOM;
+          default:
+            return FAST_GENERAL;
+        }
+      }
+      if (optBound) {
+        switch (type) {
+          case EVALUABLE:
+            return FAST_AT_EVALUABLE;
+          case INTEGER:
+            return FAST_OPT_INTEGER;
+          case LIST:
+            return FAST_OPT_LIST;
+          case ATOM:
+            return FAST_OPT_ATOM;
+          default:
+            return FAST_GENERAL;
+        }
+      }
+      if (mod == ValidateModificator.META_ARGUMENT
+          && (type == ValidateType.TERM || type == ValidateType.CALLABLE ||
+          type == ValidateType.GOAL)) {
+        return FAST_CALLABLE_REQUIRED;
+      }
+      return FAST_GENERAL;
     }
 
     public ValidateModificator getModificator() {
@@ -183,6 +243,44 @@ public final class AutoArgumentValidator {
       if (this.alwaysAccepts) {
         return true;
       }
+      switch (this.fastKind) {
+        case FAST_PLUS_EVALUABLE: {
+          final Term grounded = term.tryGround();
+          return grounded.getTermType() != VAR && ProlAssertions.isEvaluableGrounded(grounded);
+        }
+        case FAST_AT_EVALUABLE: {
+          final Term grounded = term.tryGround();
+          return grounded.getTermType() == VAR || ProlAssertions.isEvaluableGrounded(grounded);
+        }
+        case FAST_PLUS_INTEGER:
+          return term.tryGround() instanceof TermLong;
+        case FAST_OPT_INTEGER: {
+          final Term grounded = term.tryGround();
+          return grounded.getTermType() == VAR || grounded instanceof TermLong;
+        }
+        case FAST_PLUS_LIST:
+          return term.tryGround().getTermType() == LIST;
+        case FAST_OPT_LIST: {
+          final Term grounded = term.tryGround();
+          return grounded.getTermType() == VAR || grounded.getTermType() == LIST;
+        }
+        case FAST_CALLABLE_REQUIRED:
+          return ProlAssertions.isCallableGrounded(term.tryGround());
+        case FAST_PLUS_ATOM: {
+          final Term grounded = term.tryGround();
+          return grounded.getTermType() == ATOM && !(grounded instanceof NumericTerm);
+        }
+        case FAST_OPT_ATOM: {
+          final Term grounded = term.tryGround();
+          return grounded.getTermType() == VAR
+              || (grounded.getTermType() == ATOM && !(grounded instanceof NumericTerm));
+        }
+        default:
+          return this.testGeneral(term);
+      }
+    }
+
+    private boolean testGeneral(final Term term) {
       if (this.modificator == ValidateModificator.UNBOUND) {
         return term.isUnground();
       }

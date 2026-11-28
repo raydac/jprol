@@ -1,12 +1,14 @@
 package com.igormaznitsa.jprol.utils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.igormaznitsa.jprol.data.TermList;
 import com.igormaznitsa.jprol.data.Terms;
+import com.igormaznitsa.jprol.utils.lazy.LazySynchronizedMap;
 import java.time.Duration;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -55,5 +57,25 @@ class UtilsTest {
             Duration.ofHours(1).plusMinutes(2).plusSeconds(3).plusMillis(4)
         )
     );
+  }
+
+  @Test
+  void testLazySynchronizedMapLifecycleBeforeAndAfterInstantiation() {
+    final LazySynchronizedMap<String, Integer> map = new LazySynchronizedMap<>();
+    assertFalse(map.isInstantiated());
+    assertTrue(map.isEmpty());
+    assertEquals(0, map.size());
+    assertNull(map.get("missing"));
+    assertEquals(7, map.getOrDefault("missing", 7));
+    assertFalse(map.containsKey("missing"));
+
+    map.put("alpha", 1);
+    assertTrue(map.isInstantiated());
+    assertFalse(map.isEmpty());
+    assertEquals(1, map.get("alpha"));
+
+    map.clear();
+    assertFalse(map.isInstantiated());
+    assertTrue(map.isEmpty());
   }
 }

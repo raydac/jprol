@@ -6,7 +6,6 @@ import static com.igormaznitsa.jprol.data.TermStruct.EMPTY_ARRAY;
 import com.igormaznitsa.jprol.logic.JProlContext;
 import com.igormaznitsa.jprol.logic.PredicateInvoker;
 import com.igormaznitsa.jprol.utils.ProlUtils;
-import com.igormaznitsa.jprol.utils.lazy.LazyMap;
 import com.igormaznitsa.prologparser.terms.PrologFloat;
 import com.igormaznitsa.prologparser.terms.PrologInt;
 import com.igormaznitsa.prologparser.terms.PrologList;
@@ -17,6 +16,8 @@ import com.igormaznitsa.prologparser.terms.PrologVar;
 import com.igormaznitsa.prologparser.terms.Quotation;
 import com.igormaznitsa.prologparser.terms.TermType;
 import com.igormaznitsa.prologparser.tokenizer.Op;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -227,9 +228,7 @@ public final class Terms {
             .getForExactType(((Op) term).getAssoc());
       }
       case LIST: {
-        final PrologList list = (PrologList) term;
-        return list.isEmpty() ? NULL_LIST :
-            newList(convert(context, list.getHead(), vars), convert(context, list.getTail(), vars));
+        return convertList(context, (PrologList) term, vars);
       }
       case STRUCT: {
         final PrologStruct struct = (PrologStruct) term;
@@ -239,22 +238,19 @@ public final class Terms {
         } else {
           final TermStruct result;
           final int arity = struct.getArity();
+          final PrologTerm functor = struct.getFunctor();
           if (arity == 0) {
-            result = newStruct(convert(context, struct.getFunctor(), vars), sourcePosition);
+            result = newStruct(convertFunctor(context, functor, vars), sourcePosition);
+          } else if (arity == 2 && functor.getType() == TermType.ATOM &&
+              ".".equals(functor.getText())) {
+            result = Terms.newList(convert(context, struct.getTermAt(0), vars),
+                convert(context, struct.getTermAt(1), vars), sourcePosition);
           } else {
-            final PrologTerm functor = struct.getFunctor();
-            if (arity == 2 && functor.getType() == TermType.ATOM && functor.getText().equals(".")) {
-              // list
-              result = Terms.newList(convert(context, struct.getTermAt(0), vars),
-                  convert(context, struct.getTermAt(1), vars), sourcePosition);
-            } else {
-              final Term[] terms = new Term[arity];
-              for (int i = 0; i < arity; i++) {
-                terms[i] = convert(context, struct.getTermAt(i), vars);
-              }
-              result =
-                  newStruct(convert(context, struct.getFunctor(), vars), terms, sourcePosition);
+            final Term[] terms = new Term[arity];
+            for (int i = 0; i < arity; i++) {
+              terms[i] = convert(context, struct.getTermAt(i), vars);
             }
+            result = newStruct(convertFunctor(context, functor, vars), terms, sourcePosition);
           }
           result.setPredicateProcessor(context.findProcessor(result));
           return result;
@@ -272,12 +268,77 @@ public final class Terms {
     }
   }
 
+  private static Term convertFunctor(
+      final JProlContext context,
+      final PrologTerm functor,
+      final Map<String, TermVar> vars
+  ) {
+    if (functor.getType() == TermType.ATOM
+        && !(functor instanceof PrologNumeric)
+        && functor.getQuotation() != Quotation.DOUBLE) {
+      return newAtom(
+          functor.getText(),
+          SourcePosition.positionOf(functor.getLine(), functor.getPos())
+      );
+    }
+    return convert(context, functor, vars);
+  }
+
+  private static Term convertList(
+      final JProlContext context,
+      final PrologList startList,
+      final Map<String, TermVar> vars
+  ) {
+    if (startList.isEmpty()) {
+      return NULL_LIST;
+    }
+    final PrologTerm firstTail = startList.getTail();
+    if (firstTail.getType() != TermType.LIST) {
+      return newList(convert(context, startList.getHead(), vars),
+          convert(context, firstTail, vars));
+    }
+    final PrologList secondList = (PrologList) firstTail;
+    if (secondList.isEmpty()) {
+      return newList(convert(context, startList.getHead(), vars), NULL_LIST);
+    }
+
+    Term[] heads = new Term[8];
+    heads[0] = convert(context, startList.getHead(), vars);
+    int count = 1;
+
+    PrologList cursor = secondList;
+    final Term terminalTail;
+    while (true) {
+      if (count == heads.length) {
+        heads = Arrays.copyOf(heads, heads.length << 1);
+      }
+      heads[count++] = convert(context, cursor.getHead(), vars);
+      final PrologTerm nextTail = cursor.getTail();
+      if (nextTail.getType() != TermType.LIST) {
+        terminalTail = convert(context, nextTail, vars);
+        break;
+      }
+      final PrologList nextList = (PrologList) nextTail;
+      if (nextList.isEmpty()) {
+        terminalTail = NULL_LIST;
+        break;
+      }
+      cursor = nextList;
+    }
+
+    Term rebuilt = terminalTail;
+    for (int i = count - 1; i >= 0; i--) {
+      rebuilt = newList(heads[i], rebuilt);
+    }
+    return rebuilt;
+  }
+
   public static Term fromParsed(final JProlContext context, final PrologTerm term) {
     if (term.getType() == com.igormaznitsa.prologparser.terms.TermType.ATOM
         || term.getType() == com.igormaznitsa.prologparser.terms.TermType.OPERATOR) {
       return convert(context, term, null);
     } else {
-      return convert(context, term, new LazyMap<>());
+      return convert(context, term, new HashMap<>());
     }
   }
 

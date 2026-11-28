@@ -43,7 +43,9 @@ import com.igormaznitsa.jprol.utils.ProlUtils;
 import com.igormaznitsa.prologparser.tokenizer.OpAssoc;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -58,13 +60,16 @@ import java.util.stream.Collectors;
 
 public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
 
+  private static final Term CLAUSE_FUNCTOR = Terms.newAtom(":-");
+
   protected final String knowledgeBaseId;
   protected final Map<String, TermOperatorContainer> operatorTable;
   protected final Map<String, List<InMemoryItem>> predicateTable;
   protected final Map<String, List<InMemoryItem>> unmodifablePredicateTable;
   protected final Supplier<List<InMemoryItem>> itemListSupplier;
-  private final Map<String, CachedFirstArgIndex> firstArgIndexCache = new ConcurrentHashMap<>();
-  private final Map<String, AtomicInteger> clauseEpochs = new ConcurrentHashMap<>();
+  private final Map<String, CachedClauseSet> clauseCache;
+  private final Map<String, AtomicInteger> clauseEpochs;
+  private final AtomicInteger kbMutationStamp = new AtomicInteger();
 
   public AbstractInMemoryKnowledgeBase(
       final String baseId,
@@ -78,6 +83,12 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
     this.predicateTable = predicateTableSupplier.get();
     this.itemListSupplier = itemListSupplier;
     this.unmodifablePredicateTable = Collections.unmodifiableMap(this.predicateTable);
+    this.clauseCache = this.operatorTable instanceof ConcurrentHashMap
+        ? new ConcurrentHashMap<>()
+        : new HashMap<>();
+    this.clauseEpochs = this.operatorTable instanceof ConcurrentHashMap
+        ? new ConcurrentHashMap<>()
+        : new HashMap<>();
 
     if (base != null) {
       for (final Entry<String, TermOperatorContainer> item : base.operatorTable.entrySet()) {
@@ -95,8 +106,9 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
   public void clear() {
     this.operatorTable.clear();
     this.predicateTable.clear();
-    this.firstArgIndexCache.clear();
+    this.clauseCache.clear();
     this.clauseEpochs.clear();
+    this.kbMutationStamp.incrementAndGet();
   }
 
   public void printStateAsSource(final PrintWriter writer) {
@@ -119,7 +131,7 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
 
   @Override
   public boolean removeOperator(final String name, final OpAssoc type) {
-    TermOperatorContainer container = this.operatorTable.get(name);
+    final TermOperatorContainer container = this.operatorTable.get(name);
     boolean result = false;
     if (container != null) {
       final TermOperatorContainer newContainer = container.removeType(type);
@@ -134,9 +146,8 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
   @Override
   public void addOperator(final JProlContext context, final TermOperator operator) {
     final String operatorName = operator.getText();
-    if (context.isSystemOperator(operator.getText())) {
-      throw new SecurityException(
-          "Attempt to override a system operator [" + operator.getText() + ']');
+    if (context.isSystemOperator(operatorName)) {
+      throw new SecurityException("Attempt to override a system operator [" + operatorName + ']');
     }
 
     TermOperatorContainer container = this.operatorTable.get(operatorName);
@@ -157,30 +168,20 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
   @Override
   public TermOperatorContainer findOperatorForName(final JProlContext context, final String name) {
     final TermOperatorContainer systemOperator = context.findSystemOperatorForName(name);
-    TermOperatorContainer result;
-
-    if (systemOperator == null) {
-      result = this.operatorTable.get(name);
-    } else {
-      result = systemOperator;
-    }
-    return result;
+    return systemOperator == null ? this.operatorTable.get(name) : systemOperator;
   }
 
   @Override
   public boolean hasOperatorStartsWith(final JProlContext context, final String str) {
-    boolean result = false;
     if (context.hasSystemOperatorStartsWith(str)) {
-      result = true;
-    } else {
-      for (String s : operatorTable.keySet()) {
-        if (s.startsWith(str)) {
-          result = true;
-          break;
-        }
+      return true;
+    }
+    for (final String s : this.operatorTable.keySet()) {
+      if (s.startsWith(str)) {
+        return true;
       }
     }
-    return result;
+    return false;
   }
 
   @Override
@@ -228,13 +229,11 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
         list.add(InMemoryItem.fromClause(clause));
       }
       this.clauseSetChanged(uid);
-      // notify triggers if they are presented
       if (context.hasTrigger(uid, JProlTriggerType.TRIGGER_ASSERT)) {
         context.notifyTriggersForSignature(uid, clause, JProlTriggerType.TRIGGER_ASSERT);
       }
 
       return true;
-
     } catch (IllegalArgumentException ex) {
       throw new ProlKnowledgeBaseException(
           "You can't add such atom into the base [" + clause.toSrcString() + ']', ex);
@@ -248,12 +247,16 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
       final BiConsumer<String, Term> unknownPredicateConsumer
   ) {
     final String uid = template.getSignature();
+    final CachedClauseSet fastCached = this.clauseCache.get(uid);
+    if (fastCached != null && fastCached.kbStamp == this.kbMutationStamp.get()) {
+      return fastCached.openIterator(type, template);
+    }
     final List<InMemoryItem> list = this.predicateTable.get(uid);
     if (list == null) {
       unknownPredicateConsumer.accept(uid, template);
       return InMemoryClauseIterator.EMPTY_CLAUSE_ITERATOR;
     }
-    return new InMemoryClauseIterator(type, this.clauseSource(uid, list, template), template);
+    return this.cachedClauseSet(uid, list).openIterator(type, template);
   }
 
   @Override
@@ -279,27 +282,25 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
 
     if (list == null) {
       unknownPredicateConsumer.accept(signature);
-      return makeCloseableIterator(Collections.emptyIterator(), () -> {
-      });
-    } else {
-      final Iterator<InMemoryItem> items = new ArrayList<>(list).iterator();
-      return new CloseableIterator<>() {
-        @Override
-        public void close() {
-
-        }
-
-        @Override
-        public boolean hasNext() {
-          return items.hasNext();
-        }
-
-        @Override
-        public TermStruct next() {
-          return items.next().getClause();
-        }
-      };
+      return InMemoryClauseIterator.EMPTY_CLAUSE_ITERATOR;
     }
+    final Iterator<InMemoryItem> items =
+        Arrays.asList(this.cachedClauseSet(signature, list).items).iterator();
+    return new CloseableIterator<>() {
+      @Override
+      public void close() {
+      }
+
+      @Override
+      public boolean hasNext() {
+        return items.hasNext();
+      }
+
+      @Override
+      public TermStruct next() {
+        return items.next().getClause();
+      }
+    };
   }
 
   @Override
@@ -320,12 +321,13 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
     final List<InMemoryItem> list = this.predicateTable.get(signature);
 
     if (list != null) {
+      final CachedClauseSet snapshot = this.cachedClauseSet(signature, list);
       if (context.hasTrigger(signature, JProlTriggerType.TRIGGER_RETRACT)) {
-        result = this.internalRetractAll(list, clause, x ->
+        result = this.internalRetractAll(list, snapshot, clause, x ->
             context.notifyTriggersForSignature(signature, x.getHead(),
                 JProlTriggerType.TRIGGER_RETRACT));
       } else {
-        result = this.internalRetractAll(list, clause, x -> {
+        result = this.internalRetractAll(list, snapshot, clause, x -> {
         });
       }
       if (result && list.isEmpty()) {
@@ -341,67 +343,83 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
 
   private boolean internalRetractAll(
       final List<InMemoryItem> list,
+      final CachedClauseSet snapshot,
       final TermStruct clause,
       final Consumer<InMemoryItem> removeConsumer
   ) {
     final List<InMemoryItem> foundForRemove = new ArrayList<>();
-    boolean result;
-    try (InMemoryClauseIterator iterator = new InMemoryClauseIterator(IteratorType.ANY, list,
-        clause)) {
+    final boolean result;
+    try (InMemoryClauseIterator iterator =
+             new InMemoryClauseIterator(IteratorType.ANY, snapshot.items, snapshot.firstArgForms,
+                 clause)) {
       while (iterator.hasNext()) {
         foundForRemove.add(iterator.nextItem());
       }
-      result = list.removeAll(foundForRemove);
+      result = !foundForRemove.isEmpty() && list.removeAll(foundForRemove);
     }
     foundForRemove.forEach(removeConsumer);
     return result;
   }
 
-  private InMemoryItem internalRetractA(final List<InMemoryItem> list, final TermStruct clause) {
+  private InMemoryItem internalRetractA(
+      final List<InMemoryItem> list,
+      final CachedClauseSet snapshot,
+      final TermStruct clause
+  ) {
     try (final InMemoryClauseIterator iterator =
-             new InMemoryClauseIterator(IteratorType.ANY, list, clause)) {
+             new InMemoryClauseIterator(IteratorType.ANY, snapshot.items, snapshot.firstArgForms,
+                 clause)) {
       if (iterator.hasNext()) {
         final InMemoryItem item = iterator.nextItem();
         list.remove(item);
         return item;
-      } else {
-        return null;
       }
+      return null;
     }
   }
 
-  private InMemoryItem internalRetractZ(final List<InMemoryItem> list, final TermStruct clause) {
+  private InMemoryItem internalRetractZ(
+      final List<InMemoryItem> list,
+      final CachedClauseSet snapshot,
+      final TermStruct clause
+  ) {
     try (final InMemoryClauseIterator iterator =
-             new InMemoryClauseIterator(IteratorType.ANY, list, clause)) {
+             new InMemoryClauseIterator(IteratorType.ANY, snapshot.items, snapshot.firstArgForms,
+                 clause)) {
       InMemoryItem foundLastItem = null;
       while (iterator.hasNext()) {
         foundLastItem = iterator.nextItem();
       }
-
       if (foundLastItem == null) {
         return null;
-      } else {
-        list.remove(foundLastItem);
-        return foundLastItem;
       }
+      list.remove(foundLastItem);
+      return foundLastItem;
     }
   }
 
   @Override
   public boolean retractA(final JProlContext context, final TermStruct clause) {
-    return this.makeRetract(context, clause, this::internalRetractA);
+    return this.makeRetract(context, clause,
+        (list, snap) -> this.internalRetractA(list, snap, clause));
   }
 
   @Override
   public boolean retractZ(final JProlContext context, final TermStruct clause) {
-    return this.makeRetract(context, clause, this::internalRetractZ);
+    return this.makeRetract(context, clause,
+        (list, snap) -> this.internalRetractZ(list, snap, clause));
   }
 
-  private boolean makeRetract(final JProlContext context, final TermStruct clause,
-                              final BiFunction<List<InMemoryItem>, TermStruct, InMemoryItem> searchFunction) {
+  private boolean makeRetract(
+      final JProlContext context,
+      final TermStruct clause,
+      final BiFunction<List<InMemoryItem>, CachedClauseSet, InMemoryItem> searchFunction
+  ) {
     final String signature = this.clauseHead(clause).getSignature();
     final List<InMemoryItem> list = this.predicateTable.get(signature);
-    final InMemoryItem result = list == null ? null : searchFunction.apply(list, clause);
+    final InMemoryItem result = list == null
+        ? null
+        : searchFunction.apply(list, this.cachedClauseSet(signature, list));
 
     if (result == null) {
       return false;
@@ -426,8 +444,9 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
     if (live == null || live.isEmpty()) {
       return RetractCursor.EMPTY;
     }
+    final CachedClauseSet snapshot = this.cachedClauseSet(signature, live);
     final InMemoryClauseIterator visible = new InMemoryClauseIterator(
-        IteratorType.ANY, FirstArgIndex.snapshotIterator(live), clause);
+        IteratorType.ANY, snapshot.items, snapshot.firstArgForms, clause);
     return () -> this.retractFromGeneration(context, signature, live, visible, clause);
   }
 
@@ -465,11 +484,12 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
   }
 
   private void bindRetracted(final InMemoryItem item, final TermStruct pattern) {
-    final Term stored = pattern.isClause()
+    final Term rawStored = pattern.isClause()
         ? (item.isBodyPresented()
         ? item.getClause()
-        : newStruct(Terms.newAtom(":-"), item.getHead(), Terms.TRUE))
+        : newStruct(CLAUSE_FUNCTOR, item.getHead(), Terms.TRUE))
         : item.getHead();
+    final Term stored = item.isFact() ? rawStored : rawStored.makeClone();
     if (!stored.unifyWith(pattern)) {
       throw new Error(
           "Detected unexpected state when found record can't be unify with search! Contact developer: " +
@@ -479,80 +499,236 @@ public abstract class AbstractInMemoryKnowledgeBase implements KnowledgeBase {
 
   @Override
   public boolean abolish(final JProlContext context, final String signature) {
-    boolean result;
-
     final String normalSignature = ProlUtils.normalizeSignature(signature);
     if (normalSignature == null) {
       throw new IllegalArgumentException("Wrong signature format '" + signature + '\'');
     }
 
-    result = this.predicateTable.remove(normalSignature) != null;
+    final boolean result = this.predicateTable.remove(normalSignature) != null;
     if (result) {
       this.clauseSetChanged(normalSignature);
     }
 
-    if (result && context
-        .hasTrigger(normalSignature, JProlTriggerType.TRIGGER_ABOLISH)) {
+    if (result && context.hasTrigger(normalSignature, JProlTriggerType.TRIGGER_ABOLISH)) {
       context.notifyTriggersForSignature(normalSignature, null, JProlTriggerType.TRIGGER_ABOLISH);
     }
     return result;
   }
 
-  private Iterator<InMemoryItem> clauseSource(
-      final String uid,
-      final List<InMemoryItem> list,
-      final TermStruct template) {
-    if (list.size() < FirstArgIndex.MIN_CLAUSES || !FirstArgIndex.canSelect(template)) {
-      return FirstArgIndex.snapshotIterator(list);
-    }
-    return this.firstArgIndex(uid, list).select(template);
-  }
-
-  private FirstArgIndex firstArgIndex(final String uid, final List<InMemoryItem> list) {
-    final int epoch = this.epochOf(uid);
-    final CachedFirstArgIndex cached = this.firstArgIndexCache.get(uid);
+  private CachedClauseSet cachedClauseSet(final String uid, final List<InMemoryItem> list) {
+    final int currentKbStamp = this.kbMutationStamp.get();
+    final CachedClauseSet cached = this.clauseCache.get(uid);
     if (cached != null
-        && cached.epoch == epoch
         && cached.list == list
-        && cached.size == list.size()
-        && this.epochOf(uid) == epoch) {
-      return cached.index;
+        && cached.epochCounter.get() == cached.builtEpoch
+        && cached.items.length == list.size()) {
+      cached.kbStamp = currentKbStamp;
+      return cached;
     }
-    final int observedSize = list.size();
-    final FirstArgIndex built = FirstArgIndex.build(list);
-    if (this.epochOf(uid) == epoch && list.size() == observedSize) {
-      this.firstArgIndexCache.put(uid,
-          new CachedFirstArgIndex(epoch, observedSize, list, built));
+    final AtomicInteger epochCounter =
+        this.clauseEpochs.computeIfAbsent(uid, key -> new AtomicInteger());
+    final int observedEpoch = epochCounter.get();
+    final InMemoryItem[] snapshot = list.toArray(FirstArgIndex.EMPTY_ITEMS);
+    final CachedClauseSet built =
+        new CachedClauseSet(list, epochCounter, observedEpoch, currentKbStamp, snapshot);
+    if (epochCounter.get() == observedEpoch && list.size() == snapshot.length) {
+      this.clauseCache.put(uid, built);
     }
     return built;
   }
 
-  private int epochOf(final String signature) {
-    final AtomicInteger epoch = this.clauseEpochs.get(signature);
-    return epoch == null ? 0 : epoch.get();
-  }
-
   private void clauseSetChanged(final String signature) {
+    this.kbMutationStamp.incrementAndGet();
     this.clauseEpochs.computeIfAbsent(signature, key -> new AtomicInteger()).incrementAndGet();
-    this.firstArgIndexCache.remove(signature);
+    this.clauseCache.remove(signature);
   }
 
-  private static final class CachedFirstArgIndex {
-    private final int epoch;
-    private final int size;
-    private final List<InMemoryItem> list;
-    private final FirstArgIndex index;
+  private static final class CachedClauseSet {
+    final List<InMemoryItem> list;
+    final AtomicInteger epochCounter;
+    final int builtEpoch;
+    final InMemoryItem[] items;
+    private final AtomicInteger queryHits = new AtomicInteger();
+    volatile int kbStamp;
+    private volatile Term[] firstArgForms;
+    private volatile FirstArgIndex index;
 
-    private CachedFirstArgIndex(
-        final int epoch,
-        final int size,
+    private CachedClauseSet(
         final List<InMemoryItem> list,
-        final FirstArgIndex index) {
-      this.epoch = epoch;
-      this.size = size;
+        final AtomicInteger epochCounter,
+        final int builtEpoch,
+        final int kbStamp,
+        final InMemoryItem[] items
+    ) {
       this.list = list;
-      this.index = index;
+      this.epochCounter = epochCounter;
+      this.builtEpoch = builtEpoch;
+      this.kbStamp = kbStamp;
+      this.items = items;
+    }
+
+    Term[] ensureFirstArgForms() {
+      Term[] forms = this.firstArgForms;
+      if (forms == null) {
+        forms = FirstArgIndex.extractAllFirstArgForms(this.items);
+        this.firstArgForms = forms;
+      }
+      return forms;
+    }
+
+    private FirstArgIndex tryGetOrBuildIndex() {
+      FirstArgIndex built = this.index;
+      if (built != null) {
+        return built;
+      }
+      if (this.builtEpoch > 0 && this.queryHits.incrementAndGet() < 2) {
+        return null;
+      }
+      built = FirstArgIndex.build(this.ensureFirstArgForms());
+      this.index = built;
+      return built;
+    }
+
+    CloseableIterator<TermStruct> openIterator(
+        final IteratorType type,
+        final TermStruct template
+    ) {
+      final InMemoryItem[] localItems = this.items;
+      final int len = localItems.length;
+      if (len == 0) {
+        return InMemoryClauseIterator.EMPTY_CLAUSE_ITERATOR;
+      }
+
+      final TermStruct rule = InMemoryClauseIterator.asRule(template);
+      final Term headPattern = rule == null ? template : rule.getArgumentAt(0);
+      final Term bodyPattern = rule == null ? null : rule.getArgumentAt(1);
+      final Term queryFirstArg = FirstArgIndex.extractFirstArgForm(headPattern);
+
+      if (len >= FirstArgIndex.MIN_CLAUSES && FirstArgIndex.isIndexableForm(queryFirstArg)) {
+        final FirstArgIndex idx = this.tryGetOrBuildIndex();
+        if (idx != null) {
+          final int[] primary = idx.bucketForForm(queryFirstArg);
+          if (primary != null) {
+            return this.openIndexed(
+                type, template, headPattern, bodyPattern, primary, idx.wildcard());
+          }
+        }
+      }
+
+      return this.openLinear(type, template, headPattern, bodyPattern, queryFirstArg);
+    }
+
+    private CloseableIterator<TermStruct> openLinear(
+        final IteratorType type,
+        final TermStruct template,
+        final Term headPattern,
+        final Term bodyPattern,
+        final Term queryFirstArg
+    ) {
+      final InMemoryItem[] localItems = this.items;
+      final Term[] forms = this.builtEpoch == 0 || this.queryHits.get() >= 1
+          ? this.ensureFirstArgForms()
+          : this.firstArgForms;
+      final int len = localItems.length;
+      if (this.builtEpoch > 0 && forms == null) {
+        this.queryHits.incrementAndGet();
+      }
+
+      if (type == IteratorType.ANY && bodyPattern == null) {
+        int cursor = 0;
+        while (cursor < len) {
+          final int i = cursor++;
+          final InMemoryItem candidate = localItems[i];
+          final Term cArg = forms != null
+              ? forms[i]
+              : (queryFirstArg == null ? null :
+              FirstArgIndex.extractFirstArgForm(candidate.getHead()));
+          if (!FirstArgIndex.keysReject(cArg, queryFirstArg)
+              && candidate.matches(headPattern)) {
+            return new InMemoryClauseIterator(
+                type, localItems, forms, template, headPattern, null, queryFirstArg, candidate,
+                cursor);
+          }
+        }
+        return InMemoryClauseIterator.EMPTY_CLAUSE_ITERATOR;
+      }
+
+      int cursor = 0;
+      while (cursor < len) {
+        final int i = cursor++;
+        final InMemoryItem candidate = localItems[i];
+        if (!InMemoryClauseIterator.acceptsType(type, candidate)) {
+          continue;
+        }
+        final Term cArg = forms != null
+            ? forms[i]
+            :
+            (queryFirstArg == null ? null : FirstArgIndex.extractFirstArgForm(candidate.getHead()));
+        if (!FirstArgIndex.keysReject(cArg, queryFirstArg)
+            && candidate.matches(headPattern)
+            && InMemoryClauseIterator.matchesBody(candidate, bodyPattern)) {
+          return new InMemoryClauseIterator(
+              type, localItems, forms, template, headPattern, bodyPattern, queryFirstArg, candidate,
+              cursor);
+        }
+      }
+      return InMemoryClauseIterator.EMPTY_CLAUSE_ITERATOR;
+    }
+
+    private CloseableIterator<TermStruct> openIndexed(
+        final IteratorType type,
+        final TermStruct template,
+        final Term headPattern,
+        final Term bodyPattern,
+        final int[] primary,
+        final int[] wildcard
+    ) {
+      final int pLen = primary.length;
+      final int wLen = wildcard.length;
+      if (pLen == 0 && wLen == 0) {
+        return InMemoryClauseIterator.EMPTY_CLAUSE_ITERATOR;
+      }
+
+      final InMemoryItem[] localItems = this.items;
+      int pPos = 0;
+      int wPos = 0;
+
+      if (type == IteratorType.ANY && bodyPattern == null) {
+        while (pPos < pLen || wPos < wLen) {
+          final int idx;
+          if (wPos >= wLen || (pPos < pLen && primary[pPos] < wildcard[wPos])) {
+            idx = primary[pPos++];
+          } else {
+            idx = wildcard[wPos++];
+          }
+          final InMemoryItem candidate = localItems[idx];
+          if (candidate.matches(headPattern)) {
+            return new InMemoryClauseIterator(
+                type, localItems, primary, wildcard, template, headPattern, null, candidate, pPos,
+                wPos);
+          }
+        }
+        return InMemoryClauseIterator.EMPTY_CLAUSE_ITERATOR;
+      }
+
+      while (pPos < pLen || wPos < wLen) {
+        final int idx;
+        if (wPos >= wLen || (pPos < pLen && primary[pPos] < wildcard[wPos])) {
+          idx = primary[pPos++];
+        } else {
+          idx = wildcard[wPos++];
+        }
+        final InMemoryItem candidate = localItems[idx];
+        if (InMemoryClauseIterator.acceptsType(this.list == null ? IteratorType.ANY : type,
+            candidate)
+            && candidate.matches(headPattern)
+            && InMemoryClauseIterator.matchesBody(candidate, bodyPattern)) {
+          return new InMemoryClauseIterator(
+              type, localItems, primary, wildcard, template, headPattern, bodyPattern, candidate,
+              pPos, wPos);
+        }
+      }
+      return InMemoryClauseIterator.EMPTY_CLAUSE_ITERATOR;
     }
   }
-
 }

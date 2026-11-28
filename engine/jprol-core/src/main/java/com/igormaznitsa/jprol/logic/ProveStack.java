@@ -1,19 +1,27 @@
 package com.igormaznitsa.jprol.logic;
 
+import com.igormaznitsa.jprol.data.Term;
 import java.util.Arrays;
+import java.util.function.BiConsumer;
 
 final class ProveStack {
 
   private static final int INITIAL_CAPACITY = 8;
 
-  private final int maxDepth;
+  private final BiConsumer<String, Term> unknownPredicateReporter = (signature, term) -> {
+    final JProlChoicePoint entry = this.frames[0].choicePoint;
+    entry.getContext().notifyAboutUndefinedPredicate(entry, signature, term);
+  };
   private ProveStackFrame[] frames;
   private int size;
 
   ProveStack(final int maxDepth) {
-    this.maxDepth = Math.max(0, maxDepth);
-    final int cap = this.maxDepth == 0 ? 0 : Math.min(INITIAL_CAPACITY, this.maxDepth);
+    final int cap = maxDepth <= 0 ? 0 : Math.min(INITIAL_CAPACITY, maxDepth);
     this.frames = new ProveStackFrame[cap];
+  }
+
+  BiConsumer<String, Term> getUnknownPredicateReporter() {
+    return this.unknownPredicateReporter;
   }
 
   boolean isEmpty() {
@@ -29,11 +37,12 @@ final class ProveStack {
   }
 
   void push(final JProlChoicePoint choicePoint) {
-    if (this.size >= this.maxDepth) {
+    final int maxDepth = choicePoint.getContext().getMaxProveStackDepth();
+    if (this.size >= maxDepth) {
       throw new StackOverflowError("Detected prove stack overflow");
     }
     if (this.size == this.frames.length) {
-      this.grow();
+      this.grow(maxDepth);
     }
     ProveStackFrame frame = this.frames[this.size];
     if (frame == null) {
@@ -71,8 +80,9 @@ final class ProveStack {
     }
   }
 
-  private void grow() {
-    final int next = Math.min(this.maxDepth, this.frames.length * 2);
+  private void grow(final int maxDepth) {
+    final int doubled = Math.max(INITIAL_CAPACITY, this.frames.length << 1);
+    final int next = Math.min(Math.max(0, maxDepth), doubled);
     this.frames = Arrays.copyOf(this.frames, Math.max(next, this.size + 1));
   }
 }

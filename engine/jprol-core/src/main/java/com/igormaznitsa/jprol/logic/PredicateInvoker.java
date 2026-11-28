@@ -66,6 +66,8 @@ public final class PredicateInvoker {
   private final boolean changesGoalChain;
   private final boolean guarded;
   private final boolean requiresValidation;
+  private final boolean pureDeterministicTest;
+  private final AutoArgumentValidator.CompiledValidator compiledValidator;
   private final Predicate<TermStruct> termValidator;
 
   public PredicateInvoker(
@@ -81,6 +83,9 @@ public final class PredicateInvoker {
     super();
     this.termValidator = termValidator;
     this.requiresValidation = !AutoArgumentValidator.isAcceptAll(termValidator);
+    this.compiledValidator = termValidator instanceof AutoArgumentValidator.CompiledValidator
+        ? (AutoArgumentValidator.CompiledValidator) termValidator
+        : null;
     this.predicateSignature = signature;
     this.ownerLibrary = owner;
     this.guarded = guarded;
@@ -97,6 +102,7 @@ public final class PredicateInvoker {
       this.determined = true;
       this.evaluable = false;
       this.changesGoalChain = false;
+      this.pureDeterministicTest = false;
     } else {
       try {
         MethodHandle lookupMethodHandle = METHOD_LOOKUP.unreflect(method);
@@ -115,6 +121,7 @@ public final class PredicateInvoker {
       this.determined = determined;
       this.evaluable = evaluable;
       this.changesGoalChain = affectsChain;
+      this.pureDeterministicTest = !evaluable && isPureDeterministicSignature(owner, signature);
 
       if (evaluable) {
         this.evaluableHandle = this.methodHandle.asType(EVALUABLE_INVOKER_TYPE);
@@ -144,6 +151,57 @@ public final class PredicateInvoker {
     }
   }
 
+  private static boolean isPureDeterministicSignature(
+      final AbstractJProlLibrary owner,
+      final String signature
+  ) {
+    if (owner == null || signature == null) {
+      return false;
+    }
+    if (owner.getClass() == JProlBootstrapLibrary.class) {
+      switch (signature) {
+        case "true/0":
+        case "fail/0":
+        case "false/0":
+          return true;
+        default:
+          return false;
+      }
+    }
+    if (owner.getClass() == JProlCoreLibrary.class) {
+      switch (signature) {
+        case "=:=/2":
+        case "=\\=/2":
+        case ">/2":
+        case "</2":
+        case ">=/2":
+        case "=</2":
+        case "==/2":
+        case "\\==/2":
+        case "@</2":
+        case "@=</2":
+        case "@>/2":
+        case "@>=/2":
+        case "@=/2":
+        case "=@=/2":
+        case "var/1":
+        case "nonvar/1":
+        case "atom/1":
+        case "integer/1":
+        case "float/1":
+        case "number/1":
+        case "atomic/1":
+        case "compound/1":
+        case "ground/1":
+        case "callable/1":
+          return true;
+        default:
+          return false;
+      }
+    }
+    return false;
+  }
+
   private static DirectPredicate resolveDirectPredicate(
       final AbstractJProlLibrary owner,
       final String signature
@@ -165,7 +223,12 @@ public final class PredicateInvoker {
         case "false/0":
           return JProlBootstrapLibrary::predicateFAIL;
         case "not/1":
-          return JProlBootstrapLibrary::predicateNOT;
+          return (goal, predicate) -> !goal.proveIsolatedOnce(
+              predicate.getArgumentAt(0).tryGround(),
+              false,
+              true,
+              false
+          );
         default:
           return null;
       }
@@ -203,11 +266,21 @@ public final class PredicateInvoker {
         case "compare/3":
           return JProlCoreLibrary::predicateORDER3;
         case "->/2":
-          return JProlCoreLibrary::predicateIFTHEN;
+          return JProlChoicePoint::executeIfThenFast;
         case "\\+/1":
-          return core::predicateCannotBeProven1;
+          return (goal, predicate) -> !goal.proveIsolatedOnce(
+              predicate.getArgumentAt(0).tryGround(),
+              true,
+              true,
+              true
+          );
         case "once/1":
-          return JProlCoreLibrary::predicateONCE;
+          return (goal, predicate) -> goal.proveIsolatedOnce(
+              predicate.getArgumentAt(0).tryGround(),
+              true,
+              false,
+              false
+          );
         case "call/1":
           return JProlCoreLibrary::predicateCALL;
         case "repeat/0":
@@ -310,6 +383,10 @@ public final class PredicateInvoker {
     }
   }
 
+  boolean isPureDeterministicTest() {
+    return this.pureDeterministicTest;
+  }
+
   public boolean doesChangeGoalChain() {
     return this.changesGoalChain;
   }
@@ -371,9 +448,14 @@ public final class PredicateInvoker {
         throw new ProlPermissionErrorException("access", "prohibited_predicate", predicate);
       }
 
-      if (this.requiresValidation && goal.isVerify() && !this.termValidator.test(predicate)) {
-        throw new ProlArgumentValidationException(
-            "Violation of argument modificator or type: " + predicate.toSrcString());
+      if (this.requiresValidation && goal.isVerify()) {
+        final boolean valid = this.compiledValidator != null
+            ? this.compiledValidator.validateStruct(predicate)
+            : this.termValidator.test(predicate);
+        if (!valid) {
+          throw new ProlArgumentValidationException(
+              "Violation of argument modificator or type: " + predicate.toSrcString());
+        }
       }
 
       if (this.directPredicate != null) {

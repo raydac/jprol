@@ -25,7 +25,6 @@ import static com.igormaznitsa.jprol.logic.PredicateInvoker.NULL_INVOKER;
 import static java.lang.Boolean.parseBoolean;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.emptyMap;
-import static java.util.Collections.emptySet;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toList;
 
@@ -33,6 +32,7 @@ import com.igormaznitsa.jprol.annotations.JProlConsultFile;
 import com.igormaznitsa.jprol.annotations.JProlConsultResource;
 import com.igormaznitsa.jprol.annotations.JProlConsultText;
 import com.igormaznitsa.jprol.annotations.JProlConsultUrl;
+import com.igormaznitsa.jprol.annotations.JProlPredicate;
 import com.igormaznitsa.jprol.data.SourcePosition;
 import com.igormaznitsa.jprol.data.Term;
 import com.igormaznitsa.jprol.data.TermOperator;
@@ -65,7 +65,9 @@ import com.igormaznitsa.jprol.logic.triggers.JProlTriggerType;
 import com.igormaznitsa.jprol.logic.triggers.TriggerEvent;
 import com.igormaznitsa.jprol.trace.JProlContextListener;
 import com.igormaznitsa.jprol.trace.TraceEvent;
+import com.igormaznitsa.jprol.utils.CloseableIterator;
 import com.igormaznitsa.jprol.utils.ProlAssertions;
+import com.igormaznitsa.jprol.utils.ProlPair;
 import com.igormaznitsa.jprol.utils.ProlUtils;
 import com.igormaznitsa.jprol.utils.lazy.LazyExecutorService;
 import com.igormaznitsa.jprol.utils.lazy.LazyMap;
@@ -90,9 +92,12 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -102,7 +107,6 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ForkJoinPool;
@@ -110,6 +114,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BiFunction;
@@ -117,6 +122,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+@SuppressWarnings("this-escape")
 public class JProlContext implements AutoCloseable {
 
   public static final int VERSION_MAJOR = 3;
@@ -126,31 +132,36 @@ public class JProlContext implements AutoCloseable {
   protected static final String QUERY = "?-";
   private static final AtomicLong TASK_COUNTER = new AtomicLong();
   private static final JProlBootstrapLibrary BOOTSTRAP_LIBRARY = new JProlBootstrapLibrary();
+  private static final JProlSystemFlag[] WRITABLE_SYSTEM_FLAGS = Arrays.stream(
+          JProlSystemFlag.values())
+      .filter(flag -> !flag.isReadOnly())
+      .toArray(JProlSystemFlag[]::new);
+
   private final String contextId;
   private final Map<String, Map<JProlTriggerType, List<JProlContextTrigger>>> triggers =
-      new LazySynchronizedMap<>();
-  private final Map<String, JProlNamedLock> namedLocks;
-  private final Map<Long, CompletableFuture<Term>> startedAsyncTasks =
-      new LazySynchronizedMap<>();
+      new LazySynchronizedMap<>(ConcurrentHashMap::new);
+  private final SharedLazyMap<String, JProlNamedLock> namedLocks;
+  private final SharedLazyMap<Term, Object> payloads;
+  private final AtomicReference<AsyncCoordinator> asyncCoordinator = new AtomicReference<>();
+  private final AtomicReference<Set<String>> dynamicSignatures = new AtomicReference<>();
   private final List<AbstractJProlLibrary> libraries = new CopyOnWriteArrayList<>();
+  private final Map<JProlSystemFlag, Term> systemFlags = new ConcurrentHashMap<>(8);
   private final AtomicBoolean disposed = new AtomicBoolean(false);
   private final KnowledgeBase knowledgeBase;
   private final LazyExecutorService asyncTaskExecutorService;
   private final List<JProlContextListener> contextListeners = new CopyOnWriteArrayList<>();
-  private final Map<JProlSystemFlag, Term> systemFlags = new ConcurrentHashMap<>();
-  private final Set<String> dynamicSignatures = new ConcurrentSkipListSet<>();
-  private final ReentrantLock asyncLocker = new ReentrantLock();
-  private final Condition asyncCounterCondition = asyncLocker.newCondition();
-  private final Map<Term, Object> payloads;
+  private final ParserContext parserContext;
   private final KeyValueTermStore globalVariablesStore;
   private final List<IoResourceProvider> ioProviders = new CopyOnWriteArrayList<>();
   private final File currentFolder;
   private final JProlContext parentContext;
+  private volatile LibraryLookupSnapshot librarySnapshot = LibraryLookupSnapshot.EMPTY;
+
   private boolean verify;
   private boolean trace;
   private boolean shareKnowledgeBaseWithAsyncTasks;
+  private boolean allowLibrarySignatureConflict;
   private UndefinedPredicateBehavior undefinedPredicateBehaviour;
-
   private int maxProveStackDepth;
 
   /**
@@ -255,11 +266,13 @@ public class JProlContext implements AutoCloseable {
         emptyMap(),
         emptyList(),
         emptyList(),
-        emptySet(),
+        null,
         emptyMap(),
-        new ConcurrentHashMap<>(),
+        new SharedLazyMap<>(),
+        new SharedLazyMap<>(),
         globalVariablesStore,
-        Arrays.asList(libs)
+        Arrays.asList(libs),
+        null
     );
   }
 
@@ -286,7 +299,6 @@ public class JProlContext implements AutoCloseable {
     this(name, new File(System.getProperty("user.home")), knowledgeBaseSupplier, libs);
   }
 
-  // for internal use to make clone of context
   private JProlContext(
       final JProlContext parentContext,
       final String contextId,
@@ -296,13 +308,15 @@ public class JProlContext implements AutoCloseable {
       final Map<JProlSystemFlag, Term> systemFlags,
       final List<JProlContextListener> contextListeners,
       final List<IoResourceProvider> ioProviders,
-      final Set<String> dynamicSignatures,
+      final Set<String> parentDynamicSignatures,
       final Map<String, Map<JProlTriggerType, List<JProlContextTrigger>>> triggers,
-      final Map<String, JProlNamedLock> namedLocks,
+      final SharedLazyMap<String, JProlNamedLock> namedLocks,
+      final SharedLazyMap<Term, Object> payloads,
       final KeyValueTermStore globalVariablesStore,
-      final List<AbstractJProlLibrary> addLibraries
+      final List<AbstractJProlLibrary> addLibraries,
+      final LibraryLookupSnapshot inheritedSnapshot
   ) {
-    this.payloads = parentContext == null ? new ConcurrentHashMap<>() : parentContext.payloads;
+    this.payloads = payloads;
     this.globalVariablesStore = globalVariablesStore;
     this.namedLocks = namedLocks;
     this.parentContext = parentContext;
@@ -310,7 +324,11 @@ public class JProlContext implements AutoCloseable {
     this.currentFolder = requireNonNull(currentFolder);
     this.knowledgeBase = requireNonNull(base, "Knowledge base is null");
     this.asyncTaskExecutorService = new LazyExecutorService(executorServiceSupplier);
-    this.contextListeners.addAll(contextListeners);
+    this.parserContext = this.createParserContext();
+
+    if (!contextListeners.isEmpty()) {
+      this.contextListeners.addAll(contextListeners);
+    }
 
     if (!triggers.isEmpty()) {
       triggers.forEach((k, v) -> {
@@ -321,24 +339,41 @@ public class JProlContext implements AutoCloseable {
       });
     }
 
-    Arrays.stream(JProlSystemFlag.values())
-        .filter(x -> !x.isReadOnly())
-        .forEach(x -> this.systemFlags.put(x, x.getDefaultValue()));
-
-    this.systemFlags.putAll(systemFlags);
+    for (final JProlSystemFlag flag : WRITABLE_SYSTEM_FLAGS) {
+      this.systemFlags.put(flag, flag.getDefaultValue());
+    }
+    if (!systemFlags.isEmpty()) {
+      this.systemFlags.putAll(systemFlags);
+    }
     this.onSystemFlagsUpdated();
 
-    this.ioProviders.addAll(ioProviders);
-    this.dynamicSignatures.addAll(dynamicSignatures);
+    if (!ioProviders.isEmpty()) {
+      this.ioProviders.addAll(ioProviders);
+    }
+    if (parentDynamicSignatures != null && !parentDynamicSignatures.isEmpty()) {
+      final Set<String> copiedDynamic = ConcurrentHashMap.newKeySet(parentDynamicSignatures.size());
+      copiedDynamic.addAll(parentDynamicSignatures);
+      this.dynamicSignatures.set(copiedDynamic);
+    }
 
-    // we should not duplicate data in knowledge base through library consult if the base is shared with parent
     final boolean fullLibraryProcessingNeeded =
         this.parentContext == null || this.parentContext.knowledgeBase != this.knowledgeBase;
 
-    this.addLibrary(BOOTSTRAP_LIBRARY, fullLibraryProcessingNeeded);
-    addLibraries.stream()
-        .filter(x -> x.getClass() != BOOTSTRAP_LIBRARY.getClass())
-        .forEach(x -> this.addLibrary(x, fullLibraryProcessingNeeded));
+    if (!fullLibraryProcessingNeeded && inheritedSnapshot != null) {
+      this.libraries.addAll(addLibraries);
+      this.librarySnapshot = inheritedSnapshot;
+    } else if (this.parentContext != null) {
+      for (int i = addLibraries.size() - 1; i >= 0; i--) {
+        this.addLibrary(addLibraries.get(i), fullLibraryProcessingNeeded);
+      }
+    } else {
+      this.addLibrary(BOOTSTRAP_LIBRARY, fullLibraryProcessingNeeded);
+      for (final AbstractJProlLibrary lib : addLibraries) {
+        if (lib.getClass() != BOOTSTRAP_LIBRARY.getClass()) {
+          this.addLibrary(lib, fullLibraryProcessingNeeded);
+        }
+      }
+    }
   }
 
   private static void clearContextGlobalVariables(final JProlContext context) {
@@ -347,6 +382,66 @@ public class JProlContext implements AutoCloseable {
     if (store != null) {
       store.removeif((s, t) -> s.startsWith(contextGlobalVariablePrefix));
     }
+  }
+
+  private static Term procedureIndicator(final Term term) {
+    final String signature = term.getSignature();
+    final int slash = signature.lastIndexOf('/');
+    return newStruct(
+        ProlUtils.SIGNATURE_OPERATOR,
+        newAtom(signature.substring(0, slash)),
+        Terms.newLong(Long.parseLong(signature.substring(slash + 1))));
+  }
+
+  private ParserContext createParserContext() {
+    final JProlContext owner = this;
+    return new ParserContext() {
+      @Override
+      public boolean hasOpStartsWith(final PrologParser prologParser, final String prefix) {
+        return owner.knowledgeBase.hasOperatorStartsWith(owner, prefix);
+      }
+
+      @Override
+      public OpContainer findOpForName(final PrologParser prologParser, final String opName) {
+        final TermOperatorContainer container =
+            owner.knowledgeBase.findOperatorForName(owner, opName);
+        return container == null ? null : container.asOpContainer();
+      }
+
+      @Override
+      public int getFlags() {
+        return ParserContext.FLAG_ZERO_STRUCT
+            | ParserContext.FLAG_ZERO_QUOTATION_CHARCODE
+            | ParserContext.FLAG_ZERO_QUOTATION_ALLOWS_WHITESPACE_CHAR
+            | ParserContext.FLAG_BLOCK_COMMENTS;
+      }
+    };
+  }
+
+  private AsyncCoordinator ensureAsyncCoordinator() {
+    AsyncCoordinator coord = this.asyncCoordinator.get();
+    if (coord == null) {
+      final AsyncCoordinator created = new AsyncCoordinator();
+      if (this.asyncCoordinator.compareAndSet(null, created)) {
+        coord = created;
+      } else {
+        coord = this.asyncCoordinator.get();
+      }
+    }
+    return coord;
+  }
+
+  private Set<String> ensureDynamicSignatures() {
+    Set<String> set = this.dynamicSignatures.get();
+    if (set == null) {
+      final Set<String> created = ConcurrentHashMap.newKeySet();
+      if (this.dynamicSignatures.compareAndSet(null, created)) {
+        set = created;
+      } else {
+        set = this.dynamicSignatures.get();
+      }
+    }
+    return set;
   }
 
   public int getMaxProveStackDepth() {
@@ -364,8 +459,11 @@ public class JProlContext implements AutoCloseable {
   @SuppressWarnings("unchecked")
   public <T> Optional<T> findPayload(final Term term) {
     this.assertNotDisposed();
-    return term == null ? Optional.empty() :
-        Optional.ofNullable((T) this.payloads.get(term.tryGround()));
+    if (term == null) {
+      return Optional.empty();
+    }
+    final Map<Term, Object> map = this.payloads.getOrNull();
+    return map == null ? Optional.empty() : Optional.ofNullable((T) map.get(term.tryGround()));
   }
 
   /**
@@ -379,9 +477,12 @@ public class JProlContext implements AutoCloseable {
     this.assertNotDisposed();
     final Term grounded = term.tryGround();
     if (value == null) {
-      this.payloads.remove(grounded);
+      final Map<Term, Object> map = this.payloads.getOrNull();
+      if (map != null) {
+        map.remove(grounded);
+      }
     } else {
-      this.payloads.put(grounded, value);
+      this.payloads.getOrCreate().put(grounded, value);
     }
   }
 
@@ -392,7 +493,8 @@ public class JProlContext implements AutoCloseable {
    * @since 3.0.0
    */
   public Map<Term, Object> getPayloadsMap() {
-    return Collections.unmodifiableMap(this.payloads);
+    final Map<Term, Object> map = this.payloads.getOrNull();
+    return map == null ? emptyMap() : Collections.unmodifiableMap(map);
   }
 
   /**
@@ -440,7 +542,6 @@ public class JProlContext implements AutoCloseable {
         true
     ).readPhraseAndMakeTree();
     return this.makeChoicePoint(parsedGoal, choicePointAssociatedObject, predefinedVarValues);
-
   }
 
   /**
@@ -557,15 +658,14 @@ public class JProlContext implements AutoCloseable {
     this.assertNotDisposed();
     if (flag.isReadOnly()) {
       throw new IllegalStateException("Flag is marked as read-only: " + flag);
-    } else {
-      final Term value = requireNonNull(term.tryGroundOrDefault(null));
-      if (!flag.getValueValidator().test(value)) {
-        throw new IllegalArgumentException(
-            "Illegal value for system flag '" + flag.asText() + "': " + value.getText());
-      }
-      this.systemFlags.put(flag, value);
-      this.onSystemFlagsUpdated();
     }
+    final Term value = requireNonNull(term.tryGroundOrDefault(null));
+    if (!flag.getValueValidator().test(value)) {
+      throw new IllegalArgumentException(
+          "Illegal value for system flag '" + flag.asText() + "': " + value.getText());
+    }
+    this.systemFlags.put(flag, value);
+    this.onSystemFlagsUpdated();
   }
 
   private void onSystemFlagsUpdated() {
@@ -574,6 +674,8 @@ public class JProlContext implements AutoCloseable {
     this.verify =
         parseBoolean(this.systemFlags.get(JProlSystemFlag.VERIFY).getText());
     this.trace = parseBoolean(this.systemFlags.get(JProlSystemFlag.TRACE).getText());
+    this.allowLibrarySignatureConflict =
+        this.systemFlags.get(JProlSystemFlag.ALLOW_LIBRARY_SIGNATURE_CONFLICT) != FALSE;
     this.maxProveStackDepth =
         this.systemFlags.get(JProlSystemFlag.MAX_PROVE_STACK_DEPTH).toNumber().intValue();
     this.undefinedPredicateBehaviour = UndefinedPredicateBehavior
@@ -608,14 +710,18 @@ public class JProlContext implements AutoCloseable {
 
   public Optional<Reader> findResourceReader(final String readerId) {
     this.assertNotDisposed();
-    return this.ioProviders.stream().map(x -> x.findReader(this, readerId)).filter(Objects::nonNull)
+    return this.ioProviders.stream()
+        .map(x -> x.findReader(this, readerId))
+        .filter(Objects::nonNull)
         .findFirst();
   }
 
   public Optional<Writer> findResourceWriter(final String writerId, final boolean append) {
     this.assertNotDisposed();
-    return this.ioProviders.stream().map(x -> x.findWriter(this, writerId, append))
-        .filter(Objects::nonNull).findFirst();
+    return this.ioProviders.stream()
+        .map(x -> x.findWriter(this, writerId, append))
+        .filter(Objects::nonNull)
+        .findFirst();
   }
 
   public String getName() {
@@ -629,7 +735,8 @@ public class JProlContext implements AutoCloseable {
   }
 
   public int getCurrentAsyncTaskNumber() {
-    return this.startedAsyncTasks.size();
+    final AsyncCoordinator coord = this.asyncCoordinator.get();
+    return coord == null ? 0 : coord.tasks.size();
   }
 
   /**
@@ -642,20 +749,24 @@ public class JProlContext implements AutoCloseable {
    */
   public boolean waitAllAsyncTasks(final Duration time) throws InterruptedException {
     this.assertNotDisposed();
-    this.asyncLocker.lock();
+    final AsyncCoordinator coord = this.asyncCoordinator.get();
+    if (coord == null || coord.tasks.isEmpty()) {
+      return !Thread.currentThread().isInterrupted();
+    }
+    coord.lock.lock();
     try {
       final long maxTime =
           time == null ? Long.MAX_VALUE : System.currentTimeMillis() + time.toMillis();
-      while (!this.startedAsyncTasks.isEmpty() && !Thread.currentThread().isInterrupted()) {
+      while (!coord.tasks.isEmpty() && !Thread.currentThread().isInterrupted()) {
         if (System.currentTimeMillis() >= maxTime) {
           break;
         }
         try {
           if (time == null) {
-            this.asyncCounterCondition.await();
+            coord.condition.await();
           } else {
             final long remaining = Math.max(maxTime - System.currentTimeMillis(), 0L);
-            if (!this.asyncCounterCondition.await(remaining, TimeUnit.MILLISECONDS)) {
+            if (!coord.condition.await(remaining, TimeUnit.MILLISECONDS)) {
               break;
             }
           }
@@ -664,18 +775,16 @@ public class JProlContext implements AutoCloseable {
           throw ex;
         }
       }
-      return this.startedAsyncTasks.isEmpty() && !Thread.currentThread().isInterrupted();
+      return coord.tasks.isEmpty() && !Thread.currentThread().isInterrupted();
     } finally {
-      this.asyncLocker.unlock();
+      coord.lock.unlock();
     }
   }
 
   private void signalAllConditions() {
-    this.asyncLocker.lock();
-    try {
-      this.asyncCounterCondition.signalAll();
-    } finally {
-      this.asyncLocker.unlock();
+    final AsyncCoordinator coord = this.asyncCoordinator.get();
+    if (coord != null) {
+      coord.signalAll();
     }
   }
 
@@ -683,7 +792,8 @@ public class JProlContext implements AutoCloseable {
       final long id,
       final JProlContext copyContext,
       final JProlContextListener contextListener,
-      final Throwable error) {
+      final Throwable error
+  ) {
     final List<JProlContextListener> listeners = List.copyOf(this.contextListeners);
     try {
       this.removeContextListener(contextListener);
@@ -703,8 +813,11 @@ public class JProlContext implements AutoCloseable {
         }
       }
     } finally {
-      this.startedAsyncTasks.remove(id);
-      this.signalAllConditions();
+      final AsyncCoordinator coord = this.asyncCoordinator.get();
+      if (coord != null) {
+        coord.tasks.remove(id);
+        coord.signalAll();
+      }
       copyContext.dispose();
     }
   }
@@ -726,69 +839,7 @@ public class JProlContext implements AutoCloseable {
   public CompletableFuture<Term> asyncProveAll(final Term goal,
                                                final Object choicePointAssociatedObject,
                                                final boolean shareKnowledgeBase) {
-    this.assertNotDisposed();
-    this.assertConcurrentKnowledgeBase();
-
-    final long taskId = TASK_COUNTER.incrementAndGet();
-    final JProlContext contextCopy = this.copyInstance(shareKnowledgeBase, false);
-    final JProlContextListener rootContextListener = new JProlContextListener() {
-      @Override
-      public void onContextDispose(final JProlContext source) {
-        source.removeContextListener(this);
-        Thread.currentThread().interrupt();
-        contextCopy.dispose();
-      }
-    };
-    this.addContextListener(rootContextListener);
-
-    return this.startedAsyncTasks.computeIfAbsent(taskId, id -> {
-      final CompletableFuture<Term> future = CompletableFuture.supplyAsync(() -> {
-        Throwable error = null;
-        try {
-          final JProlChoicePoint asyncGoal =
-              contextCopy.makeChoicePoint(requireNonNull(goal), choicePointAssociatedObject);
-          int proved = 0;
-          while (!this.isDisposed() && !contextCopy.isDisposed()) {
-            if (asyncGoal.prove() == null) {
-              break;
-            } else {
-              proved++;
-            }
-          }
-
-          if (!contextCopy.isDisposed()) {
-            contextCopy.dispose();
-          }
-          return Terms.newLong(proved);
-        } catch (Throwable ex) {
-          error = ex;
-
-          if (ex instanceof ProlHaltExecutionException) {
-            this.notifyHalt();
-          }
-
-          if (!(ex instanceof CompletionException)
-              || !(ex.getCause() instanceof ProlInterruptException)) {
-            throw new ProlForkExecutionException("Error during async/1", goal,
-                new Throwable[] {ex});
-          } else {
-            throw ex;
-          }
-        } finally {
-          this.onAsyncTaskCompleted(id, contextCopy, rootContextListener, error);
-        }
-      }, this.asyncTaskExecutorService);
-
-      this.contextListeners.forEach(x -> {
-        try {
-          x.onAsyncTaskStarted(JProlContext.this, contextCopy, taskId, future);
-        } catch (Throwable ex) {
-          this.onUncaughtException(this, ex);
-        }
-      });
-
-      return future;
-    });
+    return this.startAsyncProve(goal, choicePointAssociatedObject, shareKnowledgeBase, true);
   }
 
   /**
@@ -802,61 +853,120 @@ public class JProlContext implements AutoCloseable {
   public CompletableFuture<Term> asyncProveOnce(final Term goal,
                                                 final Object choicePointAssociatedObject,
                                                 final boolean shareKnowledgeBase) {
+    return this.startAsyncProve(goal, choicePointAssociatedObject, shareKnowledgeBase, false);
+  }
+
+  private CompletableFuture<Term> startAsyncProve(
+      final Term goal,
+      final Object choicePointAssociatedObject,
+      final boolean shareKnowledgeBase,
+      final boolean proveAllVariants
+  ) {
     this.assertNotDisposed();
     this.assertConcurrentKnowledgeBase();
+    requireNonNull(goal);
 
     final long taskId = TASK_COUNTER.incrementAndGet();
-
     final JProlContext contextCopy = this.copyInstance(shareKnowledgeBase, false);
+    final AsyncTaskFuture future = new AsyncTaskFuture(contextCopy);
     final JProlContextListener rootContextListener = new JProlContextListener() {
       @Override
       public void onContextDispose(final JProlContext source) {
         source.removeContextListener(this);
-        Thread.currentThread().interrupt();
-        contextCopy.dispose();
+        future.cancel(true);
       }
     };
 
     this.addContextListener(rootContextListener);
-    return this.startedAsyncTasks.computeIfAbsent(taskId, id -> {
-      final CompletableFuture<Term> future = CompletableFuture.supplyAsync(() -> {
-        Throwable error = null;
-        try {
-          final JProlChoicePoint asyncGoal =
-              contextCopy.makeChoicePoint(requireNonNull(goal), choicePointAssociatedObject);
+    this.ensureAsyncCoordinator().tasks.put(taskId, future);
+    this.notifyAsyncTaskStarted(contextCopy, taskId, future);
 
-          final Term result = asyncGoal.prove();
-          asyncGoal.resetLogicalAlternativesFlag();
-          return result;
-        } catch (Throwable ex) {
+    try {
+      this.asyncTaskExecutorService.execute(() ->
+          this.runAsyncProveTask(
+              taskId,
+              goal,
+              choicePointAssociatedObject,
+              proveAllVariants,
+              contextCopy,
+              rootContextListener,
+              future
+          ));
+    } catch (Throwable submitError) {
+      this.onAsyncTaskCompleted(taskId, contextCopy, rootContextListener, submitError);
+      future.completeExceptionally(submitError);
+    }
 
-          if (ex instanceof ProlHaltExecutionException) {
-            this.notifyHalt();
+    return future;
+  }
+
+  private void notifyAsyncTaskStarted(
+      final JProlContext contextCopy,
+      final long taskId,
+      final CompletableFuture<Term> future
+  ) {
+    if (this.contextListeners.isEmpty()) {
+      return;
+    }
+    for (final JProlContextListener listener : this.contextListeners) {
+      try {
+        listener.onAsyncTaskStarted(this, contextCopy, taskId, future);
+      } catch (Throwable ex) {
+        this.onUncaughtException(this, ex);
+      }
+    }
+  }
+
+  private void runAsyncProveTask(
+      final long taskId,
+      final Term goal,
+      final Object choicePointAssociatedObject,
+      final boolean proveAllVariants,
+      final JProlContext contextCopy,
+      final JProlContextListener rootContextListener,
+      final AsyncTaskFuture future
+  ) {
+    Throwable error = null;
+    try {
+      if (!future.attachRunner(Thread.currentThread())) {
+        return;
+      }
+      final JProlChoicePoint asyncGoal =
+          contextCopy.makeChoicePoint(goal, choicePointAssociatedObject);
+      final Term result;
+      if (proveAllVariants) {
+        int proved = 0;
+        while (!this.isDisposed() && !contextCopy.isDisposed()) {
+          if (asyncGoal.prove() == null) {
+            break;
           }
-
-          error = ex;
-          if (!(ex instanceof CompletionException) ||
-              !(ex.getCause() instanceof ProlInterruptException)) {
-            throw new ProlForkExecutionException("Error during async/1", goal,
-                new Throwable[] {ex});
-          } else {
-            throw ex;
-          }
-        } finally {
-          this.onAsyncTaskCompleted(id, contextCopy, rootContextListener, error);
+          proved++;
         }
-      }, this.asyncTaskExecutorService);
-
-      this.contextListeners.forEach(x -> {
-        try {
-          x.onAsyncTaskStarted(JProlContext.this, contextCopy, taskId, future);
-        } catch (Throwable ex) {
-          this.onUncaughtException(this, ex);
+        if (!contextCopy.isDisposed()) {
+          contextCopy.dispose();
         }
-      });
-
-      return future;
-    });
+        result = Terms.newLong(proved);
+      } else {
+        result = asyncGoal.prove();
+        asyncGoal.resetLogicalAlternativesFlag();
+      }
+      future.detachRunner();
+      future.complete(result);
+    } catch (Throwable ex) {
+      future.detachRunner();
+      if (ex instanceof ProlHaltExecutionException) {
+        this.notifyHalt();
+      }
+      error = ex;
+      final Throwable failure = (ex instanceof CompletionException
+          && ex.getCause() instanceof ProlInterruptException)
+          ? ex
+          : new ProlForkExecutionException("Error during async/1", goal, new Throwable[] {ex});
+      future.completeExceptionally(failure);
+    } finally {
+      future.detachRunner();
+      this.onAsyncTaskCompleted(taskId, contextCopy, rootContextListener, error);
+    }
   }
 
   public ExecutorService getAsyncTaskExecutorService() {
@@ -867,10 +977,11 @@ public class JProlContext implements AutoCloseable {
   private Optional<JProlNamedLock> findLockerForId(final String lockerId,
                                                    final boolean createIfAbsent) {
     if (createIfAbsent) {
-      return Optional.of(this.namedLocks.computeIfAbsent(lockerId, s -> new JProlNamedLock()));
-    } else {
-      return Optional.ofNullable(this.namedLocks.get(lockerId));
+      return Optional.of(
+          this.namedLocks.getOrCreate().computeIfAbsent(lockerId, s -> new JProlNamedLock()));
     }
+    final Map<String, JProlNamedLock> map = this.namedLocks.getOrNull();
+    return map == null ? Optional.empty() : Optional.ofNullable(map.get(lockerId));
   }
 
   public void lockFor(final String lockId) throws InterruptedException {
@@ -888,7 +999,8 @@ public class JProlContext implements AutoCloseable {
 
   public boolean tryLockFor(final String lockId) {
     this.assertNotDisposed();
-    return this.findLockerForId(lockId, true).orElseThrow(
+    return this.findLockerForId(lockId, true)
+        .orElseThrow(
             () -> new IllegalArgumentException("Named locker is not presented: " + lockId))
         .tryAcquire();
   }
@@ -927,115 +1039,20 @@ public class JProlContext implements AutoCloseable {
    * @since 3.0.0
    */
   public boolean addLibrary(final AbstractJProlLibrary library, final boolean fullProcessing) {
-    assertNotDisposed();
-    if (library == null) {
-      throw new NullPointerException("Library is null");
-    }
+    this.assertNotDisposed();
+    requireNonNull(library, "Library is null");
 
-    if (this.libraries.stream().anyMatch(x -> x.getClass() == library.getClass())) {
-      return false;
+    for (final AbstractJProlLibrary existing : this.libraries) {
+      if (existing.getClass() == library.getClass()) {
+        return false;
+      }
     }
 
     this.libraries.add(0, library);
+    this.librarySnapshot = LibraryLookupSnapshot.build(this.libraries);
+
     if (fullProcessing) {
-      final StringBuilder consultBuffer = new StringBuilder();
-
-      final JProlConsultText consultText = library.getClass().getAnnotation(JProlConsultText.class);
-      if (consultText != null) {
-        final String text = String.join("\n", consultText.value());
-        if (!text.isEmpty()) {
-          consultBuffer.append(text);
-        }
-      }
-
-      final JProlConsultFile consultFile = library.getClass().getAnnotation(JProlConsultFile.class);
-      if (consultFile != null) {
-        final String resourceText = Arrays.stream(consultFile.value())
-            .filter(x -> !(x == null || x.trim().isEmpty()))
-            .map(File::new)
-            .map(x -> {
-              try {
-                return ProlUtils.readAsUtf8(x);
-              } catch (IOException ex) {
-                throw new RuntimeIOException("Can't read file: " + x, ex);
-              }
-            })
-            .collect(Collectors.joining("\n"));
-        consultBuffer.append(resourceText);
-      }
-
-      final JProlConsultUrl consultUrls =
-          library.getClass().getAnnotation(JProlConsultUrl.class);
-      if (consultUrls != null) {
-        final String resourceText = Arrays.stream(consultUrls.value())
-            .filter(x -> !(x == null || x.trim().isEmpty()))
-            .map(x -> {
-              final URL resourceUrl;
-              try {
-                resourceUrl = URI.create(x).toURL();
-              } catch (MalformedURLException ex) {
-                throw new IllegalArgumentException("Malformed URL: " + x, ex);
-              }
-              return resourceUrl;
-            })
-            .map(x -> {
-              final StringBuilder buffer = new StringBuilder();
-              URLConnection connection;
-              try {
-                connection = x.openConnection();
-                try (final Reader reader = new InputStreamReader(connection.getInputStream(),
-                    StandardCharsets.UTF_8)) {
-                  while (!this.isDisposed()) {
-                    final int value = reader.read();
-                    if (value < 0) {
-                      break;
-                    }
-                    buffer.append((char) value);
-                  }
-                }
-              } catch (IOException ex) {
-                throw new RuntimeIOException("Can't read resource for IO error", ex);
-              }
-              return buffer.toString();
-            })
-            .collect(Collectors.joining("\n"));
-        consultBuffer.append(resourceText);
-      }
-
-      final JProlConsultResource consultResource =
-          library.getClass().getAnnotation(JProlConsultResource.class);
-      if (consultResource != null) {
-        final String resourceText = Arrays.stream(consultResource.value())
-            .filter(x -> !(x == null || x.trim().isEmpty()))
-            .map(x -> {
-              final InputStream stream = library.getClass().getResourceAsStream(x);
-              if (stream == null) {
-                throw new NullPointerException("Can't find resource: " + x);
-              }
-              return stream;
-            })
-            .map(x -> {
-              final StringBuilder buffer = new StringBuilder();
-              try (final Reader reader = new InputStreamReader(x, StandardCharsets.UTF_8)) {
-                while (!this.isDisposed()) {
-                  final int value = reader.read();
-                  if (value < 0) {
-                    break;
-                  }
-                  buffer.append((char) value);
-                }
-              } catch (IOException ex) {
-                throw new RuntimeIOException("Can't read resource for IO error", ex);
-              }
-              return buffer.toString();
-            })
-            .collect(Collectors.joining("\n"));
-        consultBuffer.append(resourceText);
-      }
-
-      if (consultBuffer.length() > 0) {
-        this.consult(new StringReader(consultBuffer.toString()), null, false);
-      }
+      this.consultLibraryAnnotations(library);
     }
 
     this.contextListeners.forEach(y -> {
@@ -1047,6 +1064,103 @@ public class JProlContext implements AutoCloseable {
     });
 
     return true;
+  }
+
+  private void consultLibraryAnnotations(final AbstractJProlLibrary library) {
+    final StringBuilder consultBuffer = new StringBuilder();
+
+    final JProlConsultText consultText = library.getClass().getAnnotation(JProlConsultText.class);
+    if (consultText != null) {
+      final String text = String.join("\n", consultText.value());
+      if (!text.isEmpty()) {
+        consultBuffer.append(text);
+      }
+    }
+
+    final JProlConsultFile consultFile = library.getClass().getAnnotation(JProlConsultFile.class);
+    if (consultFile != null) {
+      final String resourceText = Arrays.stream(consultFile.value())
+          .filter(x -> !(x == null || x.trim().isEmpty()))
+          .map(File::new)
+          .map(x -> {
+            try {
+              return ProlUtils.readAsUtf8(x);
+            } catch (IOException ex) {
+              throw new RuntimeIOException("Can't read file: " + x, ex);
+            }
+          })
+          .collect(Collectors.joining("\n"));
+      consultBuffer.append(resourceText);
+    }
+
+    final JProlConsultUrl consultUrls = library.getClass().getAnnotation(JProlConsultUrl.class);
+    if (consultUrls != null) {
+      final String resourceText = Arrays.stream(consultUrls.value())
+          .filter(x -> !(x == null || x.trim().isEmpty()))
+          .map(x -> {
+            try {
+              return URI.create(x).toURL();
+            } catch (MalformedURLException ex) {
+              throw new IllegalArgumentException("Malformed URL: " + x, ex);
+            }
+          })
+          .map(this::readUrlUtf8)
+          .collect(Collectors.joining("\n"));
+      consultBuffer.append(resourceText);
+    }
+
+    final JProlConsultResource consultResource =
+        library.getClass().getAnnotation(JProlConsultResource.class);
+    if (consultResource != null) {
+      final String resourceText = Arrays.stream(consultResource.value())
+          .filter(x -> !(x == null || x.trim().isEmpty()))
+          .map(path -> this.readClasspathResourceUtf8(library.getClass(), path))
+          .collect(Collectors.joining("\n"));
+      consultBuffer.append(resourceText);
+    }
+
+    if (consultBuffer.length() > 0) {
+      this.consult(new StringReader(consultBuffer.toString()), null, false);
+    }
+  }
+
+  private String readClasspathResourceUtf8(final Class<?> ownerClass, final String resourcePath) {
+    try (final InputStream stream = ownerClass.getResourceAsStream(resourcePath)) {
+      if (stream == null) {
+        throw new NullPointerException("Can't find resource: " + resourcePath);
+      }
+      return this.readStreamUtf8(stream);
+    } catch (IOException ex) {
+      throw new RuntimeIOException("Can't read resource for IO error", ex);
+    }
+  }
+
+  private String readUrlUtf8(final URL url) {
+    try {
+      final URLConnection connection = url.openConnection();
+      try (final InputStream stream = connection.getInputStream()) {
+        return this.readStreamUtf8(stream);
+      }
+    } catch (IOException ex) {
+      throw new RuntimeIOException("Can't read resource for IO error", ex);
+    }
+  }
+
+  private String readStreamUtf8(final InputStream stream) {
+    final StringBuilder buffer = new StringBuilder();
+    try (final Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+      final char[] chunk = new char[2048];
+      while (!this.isDisposed()) {
+        final int count = reader.read(chunk);
+        if (count < 0) {
+          break;
+        }
+        buffer.append(chunk, 0, count);
+      }
+    } catch (IOException ex) {
+      throw new RuntimeIOException("Can't read resource for IO error", ex);
+    }
+    return buffer.toString();
   }
 
   public KnowledgeBase getKnowledgeBase() {
@@ -1061,23 +1175,37 @@ public class JProlContext implements AutoCloseable {
     }
     final boolean result = this.libraries.remove(library);
     if (result) {
+      this.librarySnapshot = LibraryLookupSnapshot.build(this.libraries);
       this.contextListeners.forEach(x -> x.onLibraryRemoved(this, library));
     }
     return result;
   }
 
   public PredicateInvoker findProcessor(final TermStruct predicate) {
-    return this.libraries
-        .stream()
-        .map(lib -> lib.findPredicateProcessor(predicate))
-        .filter(Objects::nonNull)
-        .findFirst()
-        .orElse(NULL_INVOKER);
+    final LibraryLookupSnapshot snap = this.librarySnapshot;
+    if (!snap.hasCustomProcessorHook) {
+      return snap.processors.getOrDefault(predicate.getSignature(), NULL_INVOKER);
+    }
+    for (final AbstractJProlLibrary lib : this.libraries) {
+      final PredicateInvoker found = lib.findPredicateProcessor(predicate);
+      if (found != null) {
+        return found;
+      }
+    }
+    return NULL_INVOKER;
   }
 
   public boolean hasZeroArityPredicateForName(final String name) {
-    return this.libraries.stream()
-        .anyMatch(lib -> lib.hasZeroArityPredicate(name));
+    final LibraryLookupSnapshot snap = this.librarySnapshot;
+    if (!snap.hasCustomZeroArityHook) {
+      return snap.zeroArityNames.contains(name);
+    }
+    for (final AbstractJProlLibrary lib : this.libraries) {
+      if (lib.hasZeroArityPredicate(name)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public List<TermStruct> findAllForPredicateIndicatorInLibs(final Term predicateIndicator) {
@@ -1093,30 +1221,21 @@ public class JProlContext implements AutoCloseable {
   }
 
   public boolean hasPredicateAtLibraryForSignature(final String signature) {
-    return this.libraries.stream()
-        .anyMatch(lib -> lib.hasPredicateForSignature(signature));
+    return this.librarySnapshot.staticSignatures.contains(signature);
   }
 
   public boolean isSystemOperator(final String name) {
-    return this.libraries.stream()
-        .anyMatch(lib -> lib.isSystemOperator(name));
+    return this.librarySnapshot.systemOperators.containsKey(name);
   }
 
   public TermOperatorContainer findSystemOperatorForName(final String name) {
-    return this.libraries.stream()
-        .map(lib -> lib.findSystemOperatorForName(name))
-        .filter(Objects::nonNull)
-        .findFirst().orElse(null);
+    return this.librarySnapshot.systemOperators.get(name);
   }
 
   public TermOperator findSystemOperatorForNameAndAssociativity(final String name,
                                                                 final OpAssoc associativity) {
-    return this.libraries.stream()
-        .map(lib -> lib.findSystemOperatorForName(name))
-        .filter(Objects::nonNull)
-        .map(x -> x.getForExactType(associativity))
-        .filter(Objects::nonNull)
-        .findFirst().orElse(null);
+    final TermOperatorContainer container = this.librarySnapshot.systemOperators.get(name);
+    return container == null ? null : container.getForExactType(associativity);
   }
 
   public Iterator<AbstractJProlLibrary> makeLibraryIterator() {
@@ -1125,35 +1244,41 @@ public class JProlContext implements AutoCloseable {
   }
 
   public boolean hasSystemOperatorStartsWith(final String str) {
-    return this.libraries.stream()
-        .anyMatch(lib -> lib.isSystemOperatorStartsWith(str));
+    return this.librarySnapshot.systemOperatorPrefixes.contains(str);
   }
 
   private boolean waitStartedTasksCompletion(final Duration timeout) {
-    this.asyncLocker.lock();
+    final AsyncCoordinator coord = this.asyncCoordinator.get();
+    if (coord == null || coord.tasks.isEmpty()) {
+      return true;
+    }
+    coord.lock.lock();
     try {
       final long endTime = System.currentTimeMillis() + timeout.toMillis();
-      while (!this.startedAsyncTasks.isEmpty()) {
+      while (!coord.tasks.isEmpty()) {
         final long delay = endTime - System.currentTimeMillis();
         if (delay <= 0L) {
           break;
         }
-        if (!this.asyncCounterCondition.await(delay, TimeUnit.MILLISECONDS)) {
+        if (!coord.condition.await(delay, TimeUnit.MILLISECONDS)) {
           break;
         }
       }
-      return this.startedAsyncTasks.isEmpty();
+      return coord.tasks.isEmpty();
     } catch (InterruptedException ex) {
       Thread.currentThread().interrupt();
-      return this.startedAsyncTasks.isEmpty();
+      return coord.tasks.isEmpty();
     } finally {
-      this.asyncLocker.unlock();
+      coord.lock.unlock();
     }
   }
 
   public void cancelAllAsyncTasks() {
     this.assertNotDisposed();
-    this.startedAsyncTasks.values().forEach(x -> x.cancel(true));
+    final AsyncCoordinator coord = this.asyncCoordinator.get();
+    if (coord != null) {
+      coord.tasks.values().forEach(x -> x.cancel(true));
+    }
   }
 
   public void dispose() {
@@ -1171,38 +1296,48 @@ public class JProlContext implements AutoCloseable {
           }
         });
 
-        this.startedAsyncTasks.values().forEach(x -> x.cancel(true));
+        final AsyncCoordinator coord = this.asyncCoordinator.get();
+        if (coord != null) {
+          coord.tasks.values().forEach(x -> x.cancel(true));
+        }
 
         if (this.isRootContext()) {
-          this.namedLocks.forEach((key, value) -> {
-            try {
-              value.abandon();
-            } catch (Exception ex) {
-              this.onUncaughtException(this, ex);
-            }
-          });
-          this.namedLocks.clear();
+          final Map<String, JProlNamedLock> lockMap = this.namedLocks.getOrNull();
+          if (lockMap != null) {
+            lockMap.forEach((key, value) -> {
+              try {
+                value.abandon();
+              } catch (Exception ex) {
+                this.onUncaughtException(this, ex);
+              }
+            });
+            lockMap.clear();
+          }
         }
 
         if (this.isRootContext() && disposeExecutor) {
           this.asyncTaskExecutorService.shutdown();
         }
-        this.signalAllConditions();
-        this.waitStartedTasksCompletion(Duration.ofSeconds(15));
-        this.startedAsyncTasks.clear();
+        if (coord != null) {
+          coord.signalAll();
+          this.waitStartedTasksCompletion(Duration.ofSeconds(15));
+          coord.tasks.clear();
+        }
 
-        this.triggers.values().stream()
-            .flatMap(x -> x.values().stream())
-            .flatMap(Collection::stream)
-            .distinct()
-            .forEach(x -> {
-              try {
-                x.onContextDispose(this);
-              } catch (Exception ex) {
-                this.onUncaughtException(this, ex);
-              }
-            });
-        this.triggers.clear();
+        if (!this.triggers.isEmpty()) {
+          this.triggers.values().stream()
+              .flatMap(x -> x.values().stream())
+              .flatMap(Collection::stream)
+              .distinct()
+              .forEach(x -> {
+                try {
+                  x.onContextDispose(this);
+                } catch (Exception ex) {
+                  this.onUncaughtException(this, ex);
+                }
+              });
+          this.triggers.clear();
+        }
 
         this.libraries.forEach(library -> {
           try {
@@ -1221,6 +1356,7 @@ public class JProlContext implements AutoCloseable {
         });
         final List<AbstractJProlLibrary> copyOfLibraries = List.copyOf(this.libraries);
         this.libraries.clear();
+        this.librarySnapshot = LibraryLookupSnapshot.EMPTY;
         if (!copyOfLibraries.isEmpty() && !this.contextListeners.isEmpty()) {
           this.contextListeners.forEach(x -> copyOfLibraries.forEach(y -> {
             try {
@@ -1233,9 +1369,11 @@ public class JProlContext implements AutoCloseable {
         this.contextListeners.clear();
 
         if (this.isRootContext()) {
-          this.payloads.clear();
+          final Map<Term, Object> payloadMap = this.payloads.getOrNull();
+          if (payloadMap != null) {
+            payloadMap.clear();
+          }
 
-          // must be in the end because this thread also can be executed in the executor.
           if (disposeExecutor) {
             this.asyncTaskExecutorService.shutdownNow();
             this.signalAllConditions();
@@ -1244,7 +1382,7 @@ public class JProlContext implements AutoCloseable {
               try {
                 methodClose = this.asyncTaskExecutorService.getClass().getMethod("close");
               } catch (NoSuchMethodException ex) {
-                // ignore
+                methodClose = null;
               }
               if (methodClose != null) {
                 methodClose.invoke(this.asyncTaskExecutorService);
@@ -1265,7 +1403,7 @@ public class JProlContext implements AutoCloseable {
   }
 
   public void addTrigger(final JProlContextTrigger trigger) {
-    assertNotDisposed();
+    this.assertNotDisposed();
     trigger.getSignatures().forEach((signature, types) -> {
       String validatedSignature = ProlUtils.reassembleSignatureOrNull(signature);
       if (validatedSignature == null) {
@@ -1280,6 +1418,9 @@ public class JProlContext implements AutoCloseable {
 
   public void removeTrigger(final JProlContextTrigger trigger) {
     this.assertNotDisposed();
+    if (this.triggers.isEmpty()) {
+      return;
+    }
     this.triggers.values()
         .forEach(map -> map.values().forEach(x -> x.removeIf(next -> next == trigger)));
   }
@@ -1296,21 +1437,12 @@ public class JProlContext implements AutoCloseable {
     return map != null && map.containsKey(triggerType);
   }
 
-  private static Term procedureIndicator(final Term term) {
-    final String signature = term.getSignature();
-    final int slash = signature.lastIndexOf('/');
-    return newStruct(
-        ProlUtils.SIGNATURE_OPERATOR,
-        newAtom(signature.substring(0, slash)),
-        Terms.newLong(Long.parseLong(signature.substring(slash + 1))));
-  }
-
   public void notifyAboutUndefinedPredicate(final JProlChoicePoint choicePoint,
                                             final String signature, final Term term) {
     this.assertNotDisposed();
     switch (this.getUndefinedPredicateBehavior()) {
       case ERROR: {
-        if (!this.dynamicSignatures.contains(signature)) {
+        if (!this.isDynamicSignature(signature)) {
           throw new ProlExistenceErrorException("procedure",
               "Undefined predicate: " + signature, procedureIndicator(term));
         }
@@ -1322,7 +1454,6 @@ public class JProlContext implements AutoCloseable {
       }
       break;
       case FAIL: {
-        //nothing
       }
       break;
       default:
@@ -1338,10 +1469,10 @@ public class JProlContext implements AutoCloseable {
     final Map<JProlTriggerType, List<JProlContextTrigger>> triggerMap =
         this.triggers.get(signature);
     if (triggerMap != null && triggerMap.containsKey(triggerType)) {
-      final List<JProlContextTrigger> triggers = triggerMap.get(triggerType);
-      if (triggers != null && !triggers.isEmpty()) {
+      final List<JProlContextTrigger> registered = triggerMap.get(triggerType);
+      if (registered != null && !registered.isEmpty()) {
         final TriggerEvent triggerEvent = new TriggerEvent(this, struct, signature, triggerType);
-        triggers.forEach(x -> x.onTriggerEvent(triggerEvent));
+        registered.forEach(x -> x.onTriggerEvent(triggerEvent));
       }
     }
   }
@@ -1367,7 +1498,8 @@ public class JProlContext implements AutoCloseable {
 
   public Set<String> findDynamicSignatures() {
     this.assertNotDisposed();
-    return new LazySet<>(this.dynamicSignatures);
+    final Set<String> set = this.dynamicSignatures.get();
+    return set == null ? new LazySet<>() : new LazySet<>(set);
   }
 
   public void addDynamicSignatures(final Set<String> signatures,
@@ -1381,39 +1513,46 @@ public class JProlContext implements AutoCloseable {
       this.assertSignatureNotStaticallyPresented(signature, sourcePosition);
     }
 
-    this.dynamicSignatures.addAll(signatures);
+    if (!signatures.isEmpty()) {
+      this.ensureDynamicSignatures().addAll(signatures);
+    }
   }
 
   protected void assertSignatureNotStaticallyPresented(final String signature,
                                                        final SourcePosition sourcePosition) {
-    if (this.getSystemFlag(JProlSystemFlag.ALLOW_LIBRARY_SIGNATURE_CONFLICT) == FALSE) {
-      if (this.hasPredicateAtLibraryForSignature(signature)) {
-        final String libraryName =
-            this.libraries.stream().filter(x -> x.hasPredicateForSignature(signature)).findFirst()
-                .map(x -> x.getLibraryUid() + " (" + x.getClass().getCanonicalName() + ')')
-                .orElse("<UNKNOWN>");
-        throw new ProlPermissionErrorException("modify", "static_procedure",
-            "Signature '" + signature + "'is statically defined in " + libraryName + " library",
-            newAtom(signature, Objects.requireNonNullElse(sourcePosition, UNKNOWN)));
-      }
+    if (!this.allowLibrarySignatureConflict && this.hasPredicateAtLibraryForSignature(signature)) {
+      final String libraryName =
+          this.libraries.stream()
+              .filter(x -> x.hasPredicateForSignature(signature))
+              .findFirst()
+              .map(x -> x.getLibraryUid() + " (" + x.getClass().getCanonicalName() + ')')
+              .orElse("<UNKNOWN>");
+      throw new ProlPermissionErrorException("modify", "static_procedure",
+          "Signature '" + signature + "'is statically defined in " + libraryName + " library",
+          newAtom(signature, Objects.requireNonNullElse(sourcePosition, UNKNOWN)));
     }
   }
 
   public void clearDynamicSignatures() {
     this.assertNotDisposed();
-    this.dynamicSignatures.clear();
+    final Set<String> set = this.dynamicSignatures.get();
+    if (set != null) {
+      set.clear();
+    }
   }
 
   public boolean isDynamicSignature(final String termSignature) {
-    return this.dynamicSignatures.contains(termSignature);
+    final Set<String> set = this.dynamicSignatures.get();
+    return set != null && set.contains(termSignature);
   }
 
-  private boolean doClauseInKnowledgeBase(final Term term,
-                                          final boolean expectedIndicator,
-                                          final BiFunction<String, TermStruct, Boolean> processingFunction,
-                                          final boolean falseOnViolation) {
+  private boolean doClauseInKnowledgeBase(
+      final Term term,
+      final boolean expectedIndicator,
+      final BiFunction<String, TermStruct, Boolean> processingFunction,
+      final boolean falseOnViolation
+  ) {
     this.assertNotDisposed();
-    final boolean operationResult;
     final String signature;
     final TermStruct termStruct;
 
@@ -1430,35 +1569,42 @@ public class JProlContext implements AutoCloseable {
         ProlAssertions.assertCallable(term);
         termStruct = newStruct(term);
       }
-      signature = termStruct.isClause() ?
-          termStruct.getArgumentAt(0).getSignature() : termStruct.getSignature();
+      signature = termStruct.isClause()
+          ? termStruct.getArgumentAt(0).getSignature()
+          : termStruct.getSignature();
     }
 
     this.assertSignatureNotStaticallyPresented(signature, term.getSourcePosition());
 
-    if (this.dynamicSignatures.contains(signature)) {
-      operationResult = processingFunction.apply(signature, termStruct);
-    } else {
-      if (falseOnViolation) {
-        return false;
-      }
-      throw new ProlPermissionErrorException("modify", "static_procedure",
-          "Allowed only for dynamic predicates " + signature,
-          newAtom(signature, term.getSourcePosition()));
+    if (this.isDynamicSignature(signature)) {
+      return processingFunction.apply(signature, termStruct);
     }
-    return operationResult;
+    if (falseOnViolation) {
+      return false;
+    }
+    throw new ProlPermissionErrorException("modify", "static_procedure",
+        "Allowed only for dynamic predicates " + signature,
+        newAtom(signature, term.getSourcePosition()));
   }
 
   public boolean assertA(final Term term) {
     return this.doClauseInKnowledgeBase(term,
         false,
-        (signature, struct) -> knowledgeBase.assertA(this, struct), false);
+        (signature, struct) -> this.knowledgeBase.assertA(
+            this,
+            struct.canContainVariables() ? (TermStruct) struct.makeClone() : struct
+        ),
+        false);
   }
 
   public boolean assertZ(final Term term) {
     return this.doClauseInKnowledgeBase(term,
         false,
-        (signature, struct) -> this.knowledgeBase.assertZ(this, struct), false);
+        (signature, struct) -> this.knowledgeBase.assertZ(
+            this,
+            struct.canContainVariables() ? (TermStruct) struct.makeClone() : struct
+        ),
+        false);
   }
 
   public boolean retractAll(final Term term) {
@@ -1499,7 +1645,7 @@ public class JProlContext implements AutoCloseable {
         ? termStruct.getArgumentAt(0).getSignature()
         : termStruct.getSignature();
     this.assertSignatureNotStaticallyPresented(signature, term.getSourcePosition());
-    if (this.dynamicSignatures.contains(signature)) {
+    if (this.isDynamicSignature(signature)) {
       return termStruct;
     }
     throw new ProlPermissionErrorException("modify", "static_procedure",
@@ -1556,7 +1702,6 @@ public class JProlContext implements AutoCloseable {
                 if (struct.isClause()) {
                   switch (type) {
                     case XFX: {
-                      // new rule
                       final Term head = struct.getArgumentAt(0);
                       if (checkLibraryConflicts) {
                         this.assertSignatureNotStaticallyPresented(head.getSignature(),
@@ -1566,12 +1711,13 @@ public class JProlContext implements AutoCloseable {
                     }
                     break;
                     case FX: {
-                      // directive
                       if (!this.processDirective(struct.getArgumentAt(0))) {
                         throw new ProlHaltExecutionException(2);
                       }
                     }
                     break;
+                    default:
+                      break;
                   }
 
                 } else if (QUERY.equals(text)) {
@@ -1585,7 +1731,7 @@ public class JProlContext implements AutoCloseable {
                     boolean doFindNextSolution;
                     do {
                       variableMap.clear();
-                      if (prove(thisGoal, variableMap)) {
+                      if (this.prove(thisGoal, variableMap)) {
                         doFindNextSolution = queryInteractor
                             .onQuerySuccess(this, query, variableMap,
                                 solutionCounter.incrementAndGet());
@@ -1601,14 +1747,14 @@ public class JProlContext implements AutoCloseable {
                   }
                 } else {
                   if (checkLibraryConflicts) {
-                    assertSignatureNotStaticallyPresented(struct.getSignature(),
+                    this.assertSignatureNotStaticallyPresented(struct.getSignature(),
                         struct.getSourcePosition());
                   }
                   this.knowledgeBase.assertZ(this, struct);
                 }
               } else {
                 if (checkLibraryConflicts) {
-                  assertSignatureNotStaticallyPresented(struct.getSignature(),
+                  this.assertSignatureNotStaticallyPresented(struct.getSignature(),
                       struct.getSourcePosition());
                 }
                 this.knowledgeBase.assertZ(this, struct);
@@ -1662,7 +1808,7 @@ public class JProlContext implements AutoCloseable {
 
   @Override
   public String toString() {
-    return "ProlContext(" + contextId + ')' + '[' + super.toString() + ']';
+    return "ProlContext(" + this.contextId + ")[" + super.toString() + ']';
   }
 
   /**
@@ -1703,36 +1849,18 @@ public class JProlContext implements AutoCloseable {
         this.systemFlags,
         copyContextListeners ? this.contextListeners : List.of(),
         this.ioProviders,
-        this.dynamicSignatures,
-        this.triggers,
+        this.dynamicSignatures.get(),
+        this.triggers.isEmpty() ? emptyMap() : this.triggers,
         this.namedLocks,
+        this.payloads,
         this.globalVariablesStore,
-        this.libraries
+        this.libraries,
+        this.librarySnapshot
     );
   }
 
   public ParserContext makeParserContext() {
-    return new ParserContext() {
-      @Override
-      public boolean hasOpStartsWith(final PrologParser prologParser, final String s) {
-        return JProlContext.this.knowledgeBase.hasOperatorStartsWith(JProlContext.this, s);
-      }
-
-      @Override
-      public OpContainer findOpForName(final PrologParser prologParser, final String s) {
-        final TermOperatorContainer container =
-            JProlContext.this.knowledgeBase.findOperatorForName(JProlContext.this, s);
-        return container == null ? null : container.asOpContainer();
-      }
-
-      @Override
-      public int getFlags() {
-        return ParserContext.FLAG_ZERO_STRUCT
-            | ParserContext.FLAG_ZERO_QUOTATION_CHARCODE
-            | ParserContext.FLAG_ZERO_QUOTATION_ALLOWS_WHITESPACE_CHAR
-            | ParserContext.FLAG_BLOCK_COMMENTS;
-      }
-    };
+    return this.parserContext;
   }
 
   @Override
@@ -1753,7 +1881,6 @@ public class JProlContext implements AutoCloseable {
       }, "halt-jprol-context-" + System.identityHashCode(rootContext)).start();
     }
   }
-
 
   /**
    * Find the root context for the context, if it is the root then it will be returned as the result.
@@ -1777,6 +1904,283 @@ public class JProlContext implements AutoCloseable {
    */
   public Optional<KeyValueTermStore> getGlobalVariablesStore() {
     return Optional.ofNullable(this.globalVariablesStore);
+  }
+
+  private static final class SharedLazyMap<K, V> {
+    private final AtomicReference<Map<K, V>> ref = new AtomicReference<>();
+
+    Map<K, V> getOrNull() {
+      return this.ref.get();
+    }
+
+    Map<K, V> getOrCreate() {
+      Map<K, V> map = this.ref.get();
+      if (map == null) {
+        final Map<K, V> created = new ConcurrentHashMap<>();
+        if (this.ref.compareAndSet(null, created)) {
+          map = created;
+        } else {
+          map = this.ref.get();
+        }
+      }
+      return map;
+    }
+  }
+
+  private static final class AsyncCoordinator {
+    final Map<Long, CompletableFuture<Term>> tasks = new ConcurrentHashMap<>();
+    final ReentrantLock lock = new ReentrantLock();
+    final Condition condition = this.lock.newCondition();
+
+    void signalAll() {
+      this.lock.lock();
+      try {
+        this.condition.signalAll();
+      } finally {
+        this.lock.unlock();
+      }
+    }
+  }
+
+  private static final class AsyncTaskFuture extends CompletableFuture<Term> {
+    private final Object runnerLock = new Object();
+    private final JProlContext taskContext;
+    private Thread runner;
+    private boolean cancelledByCaller;
+
+    private AsyncTaskFuture(final JProlContext taskContext) {
+      this.taskContext = taskContext;
+    }
+
+    boolean attachRunner(final Thread thread) {
+      synchronized (this.runnerLock) {
+        if (this.cancelledByCaller || this.isDone()) {
+          return false;
+        }
+        this.runner = thread;
+        return true;
+      }
+    }
+
+    void detachRunner() {
+      synchronized (this.runnerLock) {
+        if (this.runner != null) {
+          this.runner = null;
+          if (this.cancelledByCaller) {
+            Thread.interrupted();
+          }
+        }
+      }
+    }
+
+    @Override
+    public boolean cancel(final boolean mayInterruptIfRunning) {
+      final boolean cancelled = super.cancel(mayInterruptIfRunning);
+      if (mayInterruptIfRunning) {
+        this.taskContext.dispose();
+        synchronized (this.runnerLock) {
+          this.cancelledByCaller = true;
+          if (this.runner != null) {
+            this.runner.interrupt();
+          }
+        }
+      }
+      return cancelled;
+    }
+  }
+
+  private static final class LibraryLookupSnapshot {
+    static final LibraryLookupSnapshot EMPTY = new LibraryLookupSnapshot(
+        emptyMap(),
+        Set.of(),
+        Set.of(),
+        emptyMap(),
+        Set.of(),
+        false,
+        false
+    );
+    private static final Map<Class<?>, LibraryClassMeta> CLASS_META_CACHE =
+        new ConcurrentHashMap<>();
+    final Map<String, PredicateInvoker> processors;
+    final Set<String> zeroArityNames;
+    final Set<String> staticSignatures;
+    final Map<String, TermOperatorContainer> systemOperators;
+    final Set<String> systemOperatorPrefixes;
+    final boolean hasCustomProcessorHook;
+    final boolean hasCustomZeroArityHook;
+
+    private LibraryLookupSnapshot(
+        final Map<String, PredicateInvoker> processors,
+        final Set<String> zeroArityNames,
+        final Set<String> staticSignatures,
+        final Map<String, TermOperatorContainer> systemOperators,
+        final Set<String> systemOperatorPrefixes,
+        final boolean hasCustomProcessorHook,
+        final boolean hasCustomZeroArityHook
+    ) {
+      this.processors = processors;
+      this.zeroArityNames = zeroArityNames;
+      this.staticSignatures = staticSignatures;
+      this.systemOperators = systemOperators;
+      this.systemOperatorPrefixes = systemOperatorPrefixes;
+      this.hasCustomProcessorHook = hasCustomProcessorHook;
+      this.hasCustomZeroArityHook = hasCustomZeroArityHook;
+    }
+
+    static LibraryLookupSnapshot build(final List<AbstractJProlLibrary> libraries) {
+      if (libraries.isEmpty()) {
+        return EMPTY;
+      }
+      final Map<String, PredicateInvoker> processors = new HashMap<>(128);
+      final Set<String> zeroArity = new HashSet<>(32);
+      final Set<String> staticSigs = new HashSet<>(160);
+      final Map<String, TermOperatorContainer> operators = new HashMap<>(64);
+      final Set<String> prefixes = new HashSet<>(96);
+      boolean customProc = false;
+      boolean customZero = false;
+
+      for (int i = libraries.size() - 1; i >= 0; i--) {
+        final AbstractJProlLibrary lib = libraries.get(i);
+        final LibraryClassMeta meta = CLASS_META_CACHE.computeIfAbsent(
+            lib.getClass(),
+            cls -> LibraryClassMeta.inspect(lib)
+        );
+        customProc |= meta.overridesProcessorHook;
+        customZero |= meta.overridesZeroArityHook;
+        staticSigs.addAll(meta.staticSignatures);
+        zeroArity.addAll(meta.zeroArityNames);
+        prefixes.addAll(meta.operatorPrefixes);
+
+        for (final String opName : meta.operatorNames) {
+          final TermOperatorContainer container = lib.findSystemOperatorForName(opName);
+          if (container != null) {
+            operators.put(opName, container);
+          }
+        }
+        for (final String normSig : meta.normalizedMethodSignatures) {
+          final List<PredicateInvoker> invokers =
+              lib.findAllPredicateInvokersForSignature(normSig);
+          if (!invokers.isEmpty()) {
+            processors.put(normSig, invokers.get(0));
+          }
+        }
+      }
+
+      return new LibraryLookupSnapshot(
+          processors,
+          zeroArity,
+          staticSigs,
+          operators,
+          prefixes,
+          customProc,
+          customZero
+      );
+    }
+
+    private static boolean overridesHook(final Class<?> libraryClass, final String methodName) {
+      Class<?> cursor = libraryClass;
+      while (cursor != null && cursor != AbstractJProlLibrary.class) {
+        for (final Method method : cursor.getDeclaredMethods()) {
+          if (method.getName().equals(methodName) && method.getParameterCount() == 1
+              && method.getParameterTypes()[0] == String.class) {
+            return true;
+          }
+        }
+        cursor = cursor.getSuperclass();
+      }
+      return false;
+    }
+
+    private static final class LibraryClassMeta {
+      final boolean overridesProcessorHook;
+      final boolean overridesZeroArityHook;
+      final Set<String> staticSignatures;
+      final Set<String> zeroArityNames;
+      final List<String> normalizedMethodSignatures;
+      final List<String> operatorNames;
+      final Set<String> operatorPrefixes;
+
+      private LibraryClassMeta(
+          final boolean overridesProcessorHook,
+          final boolean overridesZeroArityHook,
+          final Set<String> staticSignatures,
+          final Set<String> zeroArityNames,
+          final List<String> normalizedMethodSignatures,
+          final List<String> operatorNames,
+          final Set<String> operatorPrefixes
+      ) {
+        this.overridesProcessorHook = overridesProcessorHook;
+        this.overridesZeroArityHook = overridesZeroArityHook;
+        this.staticSignatures = staticSignatures;
+        this.zeroArityNames = zeroArityNames;
+        this.normalizedMethodSignatures = normalizedMethodSignatures;
+        this.operatorNames = operatorNames;
+        this.operatorPrefixes = operatorPrefixes;
+      }
+
+      static LibraryClassMeta inspect(final AbstractJProlLibrary sample) {
+        final Class<?> cls = sample.getClass();
+        final boolean customProc = overridesHook(cls, "onBeforeFindPredicateProcessor");
+        final boolean customZero = overridesHook(cls, "onBeforeHasZeroArityPredicate");
+        final Set<String> staticSigs = new HashSet<>();
+        final Set<String> zeroArity = new HashSet<>();
+        final Set<String> methodSigs = new HashSet<>();
+        final List<String> opNames = new ArrayList<>();
+        final Set<String> opPrefixes = new HashSet<>();
+
+        try (final CloseableIterator<TermOperator> opIt = sample.makeOperatorIterator()) {
+          while (opIt.hasNext()) {
+            final String opName = opIt.next().getText();
+            if (opPrefixes.add(opName) || !opNames.contains(opName)) {
+              if (!opNames.contains(opName)) {
+                opNames.add(opName);
+              }
+              for (int len = 1; len <= opName.length(); len++) {
+                opPrefixes.add(opName.substring(0, len));
+              }
+            }
+          }
+        } catch (IOException ex) {
+          throw new RuntimeIOException(ex);
+        }
+
+        for (final JProlPredicate pred : sample.findAllJProlPredicates()) {
+          collectSig(sample, pred.signature(), staticSigs, zeroArity, methodSigs);
+          for (final String syn : pred.synonyms()) {
+            collectSig(sample, syn, staticSigs, zeroArity, methodSigs);
+          }
+        }
+
+        return new LibraryClassMeta(
+            customProc,
+            customZero,
+            staticSigs,
+            zeroArity,
+            List.copyOf(methodSigs),
+            List.copyOf(opNames),
+            opPrefixes
+        );
+      }
+
+      private static void collectSig(
+          final AbstractJProlLibrary sample,
+          final String rawSig,
+          final Set<String> staticSigs,
+          final Set<String> zeroArity,
+          final Set<String> methodSigs
+      ) {
+        staticSigs.add(rawSig);
+        final ProlPair<String, Integer> parsed = ProlUtils.parseSignaturePair(rawSig);
+        final String norm = parsed.getLeft() + '/' + parsed.getRight();
+        staticSigs.add(norm);
+        if (!sample.findAllPredicateInvokersForSignature(norm).isEmpty()) {
+          methodSigs.add(norm);
+          if (parsed.getRight() == 0) {
+            zeroArity.add(parsed.getLeft());
+          }
+        }
+      }
+    }
   }
 
   private static final class JProlNamedLock {

@@ -22,6 +22,7 @@ import static com.igormaznitsa.jprol.data.Terms.newLong;
 public final class TermDouble extends NumericTerm {
 
   private final double value;
+  private Double boxedValue;
 
   TermDouble(final String name, final SourcePosition sourcePosition) {
     this(parseDoubleWithCheckWhitespace(name), sourcePosition);
@@ -76,7 +77,12 @@ public final class TermDouble extends NumericTerm {
 
   @Override
   public Number toNumber() {
-    return this.value;
+    Double cached = this.boxedValue;
+    if (cached == null) {
+      cached = this.value;
+      this.boxedValue = cached;
+    }
+    return cached;
   }
 
   @Override

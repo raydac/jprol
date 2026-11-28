@@ -24,6 +24,7 @@ import com.igormaznitsa.jprol.exceptions.ProlEvaluationErrorException;
 public final class TermLong extends NumericTerm {
 
   private final long value;
+  private Long boxedValue;
 
   TermLong(final String name, final SourcePosition sourcePosition) {
     this(Long.parseLong(name), sourcePosition);
@@ -72,7 +73,12 @@ public final class TermLong extends NumericTerm {
 
   @Override
   public Number toNumber() {
-    return this.value;
+    Long cached = this.boxedValue;
+    if (cached == null) {
+      cached = this.value;
+      this.boxedValue = cached;
+    }
+    return cached;
   }
 
   @Override
